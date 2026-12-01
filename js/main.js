@@ -174,7 +174,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 { date: "11/11", dateTri: "11/11/2026" },
                 { date: "18/11", dateTri: "18/11/2026" },
                 { date: "09/12", dateTri: "09/12/2026" },
-                { date: "23/12", dateTri: "23/12/2026" },
+                { date: "16/12", dateTri: "16/12/2026" },
                 { date: "06/01", dateTri: "06/01/2027" },
                 { date: "20/01", dateTri: "20/01/2027" },
                 { date: "10/02", dateTri: "10/02/2027" },
