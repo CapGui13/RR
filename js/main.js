@@ -210,7 +210,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 {
                     dateAffichee: "Lundi 14 décembre",
                     dateTri: "14/12/2026",
-                    description: "Tournoi de Noël",
+                    description: "Tournoi de Noël, suivi d’un buffet dînatoire",
                 },
             ],
 
