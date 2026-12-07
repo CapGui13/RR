@@ -1200,7 +1200,24 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
             // --- ACTUALITÉS ---
             const actContainer = document.getElementById('actualites-container');
             if (actContainer) {
-                actContainer.innerHTML = CONFIG.actualites.map(a => {
+                // Événements à venir : du plus proche au plus éloigné.
+                // Événements passés : du plus récent au plus ancien.
+                const newsSortKey = a => {
+                    const dates = (a.type === 'ateliers' ? (a.lignes || []).map(l => l.dateTri) : [a.dateTri])
+                        .filter(Boolean)
+                        .map(dateTri => ({ date: formatDate(dateTri), past: isDatePassed(dateTri) }))
+                        .filter(d => Number.isFinite(d.date.getTime()));
+                    const upcoming = dates.filter(d => !d.past);
+                    if (upcoming.length) return [0, Math.min(...upcoming.map(d => d.date.getTime()))];
+                    if (dates.length) return [1, -Math.max(...dates.map(d => d.date.getTime()))];
+                    return [2, 0];
+                };
+                const sortedNews = [...CONFIG.actualites].sort((a, b) => {
+                    const [groupA, dateA] = newsSortKey(a);
+                    const [groupB, dateB] = newsSortKey(b);
+                    return groupA - groupB || dateA - dateB;
+                });
+                actContainer.innerHTML = sortedNews.map(a => {
                     if (a.type === 'ateliers') {
                         const lignes = (a.lignes || []).map(l => `
                             <li class="atelier-line" data-event-date="${escapeHtml(l.dateTri)}">
