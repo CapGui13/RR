@@ -207,6 +207,11 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                     dateTri: "20/11/2026",
                     description: "Tutorat, suivi d’un apéritif",
                 },
+                {
+                    dateAffichee: "Lundi 14 décembre",
+                    dateTri: "14/12/2026",
+                    description: "Tournoi de Noël",
+                },
             ],
 
             // --- Tarifs ---
