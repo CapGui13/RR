@@ -84,12 +84,6 @@
     "category": "events"
   },
   {
-    "id": 1786529409262,
-    "url": "/gallery/images/1786529409262.jpg",
-    "title": "Alpilles 06-26 1",
-    "category": "events"
-  },
-  {
     "id": 1786529418295,
     "url": "/gallery/images/1786529418295.jpg",
     "title": "Alpilles 06-26 2",
@@ -99,6 +93,12 @@
     "id": 1786695478953,
     "url": "/gallery/images/1786695478953.jpg",
     "title": "Alpilles 06-26 3",
+    "category": "events"
+  },
+  {
+    "id": 1786529409262,
+    "url": "/gallery/images/1786529409262.jpg",
+    "title": "Alpilles 06-26 1",
     "category": "events"
   },
   {
