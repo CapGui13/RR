@@ -1004,7 +1004,10 @@
             const pixels = Math.max(window.innerWidth, window.innerHeight) * Math.min(window.devicePixelRatio || 1, 2);
             const medium = galleryVariant(photo, 'medium');
             const large = galleryVariant(photo, 'large');
-            return (pixels <= 1400 ? medium || large : large || medium) || photo.url;
+            const connection = typeof navigator === 'undefined' ? null : navigator.connection;
+            const compact = Math.min(window.innerWidth, window.innerHeight) <= 768;
+            const constrained = connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType || '');
+            return (compact || constrained || pixels <= 1400 ? medium || large : large || medium) || photo.url;
         }
 
         function prepareLightboxImage(url, priority = 'low') {
