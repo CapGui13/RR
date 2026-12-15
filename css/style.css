@@ -1057,6 +1057,11 @@
             gap: 0.85rem;
         }
 
+        .workshop-course-note .workshop-pause-note {
+            display: block;
+            font-size: 0.85em;
+        }
+
         .workshop-course-note {
             white-space: pre-line;
             margin: 0.45rem 0 0;
