@@ -1104,6 +1104,19 @@
 
         .atelier-program-line:last-child { border-bottom: 0; }
 
+        /* Pause des vacances d'hiver 2027 : uniquement entre les ateliers,
+           y compris lorsque la reprise apparaît dans le panneau déplié. */
+        .atelier-program-line:has(+ .atelier-program-line[data-event-date="05/03/2027"]) {
+            border-bottom: 0;
+        }
+
+        .atelier-program-line[data-event-date="05/03/2027"]:not(:first-child),
+        .atelier-program-full .atelier-program-line[data-event-date="05/03/2027"] {
+            margin-top: 0.3rem;
+            padding-top: 0.7rem;
+            border-top: 1px dashed rgba(212, 175, 55, 0.55);
+        }
+
         .atelier-program-date {
             font-weight: 800;
             color: #c0392b;
