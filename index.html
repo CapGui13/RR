@@ -3,6 +3,7 @@ layout: null
 ---
 {%- assign rr_fallback_build = site.time | date: '%Y%m%d%H%M%S' -%}
 {%- assign rr_build = site.github.build_revision | default: rr_fallback_build -%}
+{%- assign rr = site.data.club -%}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -11,14 +12,14 @@ layout: null
     <meta name="author" content="Bridge Club Roy René - Aix-en-Provence">
     <meta name="format-detection" content="telephone=no, address=no, email=no">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bridge Club Roy René - Aix-en-Provence | Cours & Tournois FFB</title>
-    <meta name="description" content="Bridge Club Roy René à Aix-en-Provence : cours tous niveaux (débutants, perfectionnement), tournois FFB réguliers (Rondes de France lun/mer/ven), Coupe des Clubs, Festival d'Aix. Salle climatisée, accessible PMR.">
+    <title>Bridge à Aix-en-Provence : cours et tournois | Roy René</title>
+    <meta name="description" content="Apprenez le bridge à Aix-en-Provence au Club Roy René : cours pour débutants et joueurs confirmés, tournois FFB, horaires, tarifs et contact.">
     
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://www.roy-rene-bridge.com/">
-    <meta property="og:title" content="Bridge Club Roy René - Aix-en-Provence | Cours & Tournois">
-    <meta property="og:description" content="Club de bridge convivial à Aix-en-Provence. Cours tous niveaux, tournois FFB, Rondes de France. Maison Provençale du Bridge.">
+    <meta property="og:title" content="Bridge à Aix-en-Provence : cours et tournois | Roy René">
+    <meta property="og:description" content="Apprenez le bridge à Aix-en-Provence au Club Roy René : cours pour débutants et joueurs confirmés, tournois FFB, horaires, tarifs et contact.">
     <meta property="og:image" content="https://www.roy-rene-bridge.com/img/hero.jpg">
     <meta property="og:locale" content="fr_FR">
     <meta property="og:site_name" content="Bridge Club Roy René">
@@ -26,7 +27,7 @@ layout: null
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Bridge Club Roy René - Aix-en-Provence">
-    <meta name="twitter:description" content="Club de bridge convivial à Aix-en-Provence. Cours tous niveaux, tournois FFB.">
+    <meta name="twitter:description" content="Apprenez le bridge à Aix-en-Provence au Club Roy René : cours pour débutants et joueurs confirmés, tournois FFB, horaires, tarifs et contact.">
     <meta name="twitter:image" content="https://www.roy-rene-bridge.com/img/hero.jpg">
     
     <!-- Geo Tags -->
@@ -111,150 +112,47 @@ layout: null
     {
       "@context": "https://schema.org",
       "@type": "SportsActivityLocation",
-      "name": "Bridge Club Roy René",
-      "alternateName": "BCRR - Maison Provençale du Bridge",
-      "description": "Club de bridge à Aix-en-Provence proposant des cours pour tous niveaux et des tournois FFB réguliers. Fondé en 1967.",
-      "url": "https://www.roy-rene-bridge.com",
-      "telephone": "+33442956203",
-      "email": "royrenebridge@gmail.com",
-      "foundingDate": "1967-10",
+      "@id": "https://www.roy-rene-bridge.com/#club",
+      "name": {{ rr.club.nom | jsonify }},
+      "legalName": "Bridge Club du Roy René",
+      "alternateName": "BCRR",
+      "description": "Club de bridge à Aix-en-Provence proposant des cours pour débutants et joueurs confirmés et des tournois FFB.",
+      "url": "https://www.roy-rene-bridge.com/",
+      "telephone": {{ rr.club.telHref | remove: 'tel:' | jsonify }},
+      "email": {{ rr.club.email | jsonify }},
+      "foundingDate": "1967",
+      "logo": "https://www.roy-rene-bridge.com/img/logo.png",
       "image": "https://www.roy-rene-bridge.com/img/hero.jpg",
       "address": {
         "@type": "PostalAddress",
-        "streetAddress": "Boulevard du Maréchal Juin",
-        "addressLocality": "Aix-en-Provence",
-        "postalCode": "13090",
+        "streetAddress": {{ rr.club.adresse | jsonify }},
+        "addressLocality": {{ rr.club.ville | jsonify }},
+        "postalCode": {{ rr.club.codePostal | jsonify }},
         "addressCountry": "FR",
         "addressRegion": "Provence-Alpes-Côte d'Azur"
       },
       "geo": {
         "@type": "GeoCoordinates",
-        "latitude": "43.521388",
-        "longitude": "5.4327295"
+        "latitude": 43.521388,
+        "longitude": 5.4327295
       },
-      "openingHoursSpecification": [
-        {
-          "@type": "OpeningHoursSpecification",
-          "dayOfWeek": ["Monday", "Wednesday", "Friday"],
-          "opens": "14:30",
-          "closes": "18:00",
-          "description": "Tournois Rondes de France"
-        },
-        {
-          "@type": "OpeningHoursSpecification",
-          "dayOfWeek": "Monday",
-          "opens": "10:00",
-          "closes": "12:00",
-          "description": "Cours débutants et 2ème année"
-        },
-        {
-          "@type": "OpeningHoursSpecification",
-          "dayOfWeek": "Wednesday",
-          "opens": "10:00",
-          "closes": "12:00",
-          "description": "Cours 3ème année et jeu de la carte (perfectionnement)"
-        },
-        {
-          "@type": "OpeningHoursSpecification",
-          "dayOfWeek": "Wednesday",
-          "opens": "18:00",
-          "closes": "20:00",
-          "description": "Cours 1ère année avancé / 2ème année"
-        },
-        {
-          "@type": "OpeningHoursSpecification",
-          "dayOfWeek": "Friday",
-          "opens": "10:00",
-          "closes": "12:00",
-          "description": "Ateliers enchères (perfectionnement)"
-        }
-      ],
-      "priceRange": "41€-85€",
-      "currenciesAccepted": "EUR",
-      "paymentAccepted": "Cash, Check",
+      "priceRange": {{ rr.tarifs.licenceFFB | append: ' – ' | append: rr.tarifs.cotisationCouple | jsonify }},
       "hasMap": "https://www.google.com/maps?cid=3259890256938337956",
-      "sameAs": [
-        "https://www.bridgecomitedeprovence.com/",
-        "https://www.facebook.com/profile.php?id=100008045747478"
-      ]
+      "sameAs": [{{ rr.club.facebook | jsonify }}]
     }
     </script>
-    
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "Organization",
-      "name": "Bridge Club Roy René",
-      "legalName": "Bridge Club du Roy René",
-      "url": "https://www.roy-rene-bridge.com",
-      "logo": "https://www.roy-rene-bridge.com/img/logo.png",
-      "foundingDate": "1967",
-      "address": {
-        "@type": "PostalAddress",
-        "streetAddress": "Boulevard du Maréchal Juin",
-        "addressLocality": "Aix-en-Provence",
-        "postalCode": "13090",
-        "addressCountry": "FR"
-      },
-      "contactPoint": {
-        "@type": "ContactPoint",
-        "telephone": "+33442956203",
-        "contactType": "customer service",
-        "email": "royrenebridge@gmail.com",
-        "availableLanguage": "French"
-      },
-      "member": {
-        "@type": "OrganizationRole",
-        "member": {
-          "@type": "Person",
-          "name": "Jean-Michel Huc de Bat",
-          "jobTitle": "Président"
-        }
-      }
+      "@type": "WebSite",
+      "@id": "https://www.roy-rene-bridge.com/#website",
+      "url": "https://www.roy-rene-bridge.com/",
+      "name": {{ rr.club.nom | jsonify }},
+      "inLanguage": "fr",
+      "publisher": {"@id": "https://www.roy-rene-bridge.com/#club"}
     }
     </script>
-    
-    <script type="application/ld+json" id="jsonld-faq">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Quels sont les horaires des cours de bridge ?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "À partir du 14 septembre 2026, les débutants et la 2ème année ont cours le lundi de 10h à 12h. Le mercredi de 10h à 12h, le club propose la 3ème année et le jeu de la carte (perfectionnement) ; de 18h à 20h, un cours 1ère année avancé / 2ème année. Le vendredi de 10h à 12h ont lieu les ateliers enchères (perfectionnement)."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Quel est le tarif pour jouer au Bridge Club Roy René ?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "La licence FFB coûte 41€. La cotisation annuelle est de 50€ en individuel ou 85€ en couple. Le droit de table est de 6€ pour les membres (carnet de 11 : 60€) et 8€ pour les non-membres (carnet de 11 : 80€)."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Où se trouve le Bridge Club Roy René à Aix-en-Provence ?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Le Bridge Club Roy René se trouve à la Maison Provençale du Bridge, Boulevard du Maréchal Juin, 13090 Aix-en-Provence. Le bâtiment est accessible aux personnes handicapées et la salle climatisée peut accueillir jusqu'à 120 joueurs."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Quand ont lieu les tournois de bridge ?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Les Rondes de France ont lieu les lundis, mercredis et vendredis à 14h30. Le lundi, il y a deux tournois séparés : un pour les 1ère et 2ème séries, et un pour les non-classés, 3ème et 4ème séries. Le club organise également la Coupe des Clubs et la Coupe de Provence tout au long de l'année."
-          }
-        }
-      ]
-    }
-    </script>
-    
+
         <!-- Fond de secours immédiat + stabilité du premier layout -->
         <style>
             html { background-color: #1a2e1f; }
@@ -283,7 +181,7 @@ layout: null
             <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
         </symbol>
     </svg>
-    <noscript><style>#site-cover{display:none} .site-footer{visibility:visible!important;opacity:1!important}</style></noscript>
+    <noscript><style>#site-cover{display:none!important} .site-footer{visibility:visible!important;opacity:1!important} .section-card-toggle{display:none!important} .card-content{display:block!important;max-height:none!important;height:auto!important;overflow:visible!important;opacity:1!important} .card-content .section-title{display:block!important} .section-card,.logo-section,.logo-text,.logo-img{opacity:1!important;transform:none!important}</style></noscript>
     <!-- Fond mobile : comportement stable restauré depuis la dernière version validée -->
     <div id="mobile-bg"></div>
     <script>
@@ -427,19 +325,19 @@ layout: null
                 <div class="tarifs-grid">
                     <div class="tarif-card">
                         <h3>Licence FFB</h3>
-                        <p class="tarif-price" id="tarif-licence"></p>
+                        <p class="tarif-price" id="tarif-licence">{{ rr.tarifs.licenceFFB | escape }}</p>
                     </div>
                     <div class="tarif-card">
                         <h3>Cotisation annuelle</h3>
-                        <p><strong>Individuelle : <span id="tarif-cotis-indiv"></span></strong></p>
-                        <p><strong>Couple : <span id="tarif-cotis-couple"></span></strong></p>
-                        <p class="tarif-members-note"><strong>Droit de table : <span id="tarif-table-membre"></span></strong></p>
-                        <p><strong>Carnet de 11 : <span id="tarif-carnet-membre"></span></strong></p>
+                        <p><strong>Individuelle : <span id="tarif-cotis-indiv">{{ rr.tarifs.cotisationIndiv | escape }}</span></strong></p>
+                        <p><strong>Couple : <span id="tarif-cotis-couple">{{ rr.tarifs.cotisationCouple | escape }}</span></strong></p>
+                        <p class="tarif-members-note"><strong>Droit de table : <span id="tarif-table-membre">{{ rr.tarifs.droitTableMembre | escape }}</span></strong></p>
+                        <p><strong>Carnet de 11 : <span id="tarif-carnet-membre">{{ rr.tarifs.carnetMembre | escape }}</span></strong></p>
                     </div>
                     <div class="tarif-card tarif-card-middle">
                         <h3>Non Membre</h3>
-                        <p><strong>Droit de table : <span id="tarif-table-nonmembre"></span></strong></p>
-                        <p><strong>Carnet de 11 : <span id="tarif-carnet-nonmembre"></span></strong></p>
+                        <p><strong>Droit de table : <span id="tarif-table-nonmembre">{{ rr.tarifs.droitTableNonMembre | escape }}</span></strong></p>
+                        <p><strong>Carnet de 11 : <span id="tarif-carnet-nonmembre">{{ rr.tarifs.carnetNonMembre | escape }}</span></strong></p>
                     </div>
                 </div>
             </div>
@@ -613,7 +511,36 @@ layout: null
             <div class="card-content" id="card-content-cours">
                 <h2 class="section-title">Cours</h2>
                 
-                <div id="cours-container"></div>
+                <div id="cours-container">
+                    {% assign course_days = 'Lundi,Mardi,Mercredi,Jeudi,Vendredi,Samedi,Dimanche' | split: ',' %}
+                    {% for day in course_days %}
+                        {% capture day_times %}{% for teacher in rr.enseignants %}{% for course in teacher.cours %}{% for slot in course.horaires %}{% if slot.jour == day %}{{ slot.heure }}|{% endif %}{% endfor %}{% endfor %}{% endfor %}{% endcapture %}
+                        {% assign times = day_times | split: '|' | uniq | sort %}
+                        {% if times.size > 0 %}
+                        <div class="course-day-section">
+                            <h3 class="course-day-title">{{ day }}</h3>
+                            {% for time in times %}
+                            {% if time != empty %}
+                            <div class="course-timeslot">
+                                <div class="course-time">{{ time | escape }}</div>
+                                <div class="course-list">
+                                    {% for teacher in rr.enseignants %}{% for course in teacher.cours %}{% for slot in course.horaires %}
+                                    {% if slot.jour == day and slot.heure == time %}
+                                    <div class="info-block course-info{% if course.programme %} workshop-course-info{% endif %}">
+                                        <h3>{{ course.niveau | escape }}</h3>
+                                        <p class="course-teacher">Avec <strong>{{ teacher.nom | escape }}</strong></p>
+                                        {% if course.programme %}<p class="workshop-course-note">{{ rr[course.programme].note | escape }}</p>{% endif %}
+                                    </div>
+                                    {% endif %}
+                                    {% endfor %}{% endfor %}{% endfor %}
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
             </div>
         </article>
 
@@ -626,9 +553,9 @@ layout: null
                 <h2 class="section-title">Tournois</h2>
                 
                 <div class="highlight">
-                    <p><strong>Rondes de France à <span id="rdf-heure"></span></strong></p>
-                    <p id="rdf-jours"></p>
-                    <p class="rdf-link-wrap"><strong><a id="rdf-btn" href="#" target="_blank" rel="noopener noreferrer" class="ffb-btn">Inscriptions sur le site FFB</a></strong></p>
+                    <p><strong>Rondes de France à <span id="rdf-heure">{{ rr.rondesDeFrance.heure | escape }}</span></strong></p>
+                    <p id="rdf-jours">{{ rr.rondesDeFrance.jours | escape }}</p>
+                    <p class="rdf-link-wrap"><strong><a id="rdf-btn" href="{{ rr.rondesDeFrance.inscriptionsUrl | escape }}" target="_blank" rel="noopener noreferrer" class="ffb-btn">Inscriptions sur le site FFB</a></strong></p>
                 </div>
 
                 <div class="info-block">
@@ -689,6 +616,7 @@ layout: null
         </div>
     </footer>
 
+    <script type="application/json" id="rr-config">{{ rr | jsonify | replace: '<', '\u003c' }}</script>
     <script defer src="js/gallery.js?v={{ rr_build }}"></script>
     <script defer src="js/main.js?v={{ rr_build }}"></script>
 </body>
