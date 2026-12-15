@@ -949,7 +949,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
 
                     const previewHtml = preview.length
                         ? preview.map((line, index) => renderAtelierLine(line, index === 0)).join('')
-                        : '<li class="atelier-program-empty">Programme terminé pour cette période.</li>';
+                        : '<li class="atelier-program-empty">Le programme des ateliers sera bientôt disponible.</li>';
 
                     return `<aside class="atelier-program-card" aria-label="Programme des ateliers d’enchères">
                         <h3>Ateliers à venir</h3>
