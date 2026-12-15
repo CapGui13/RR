@@ -250,6 +250,7 @@
             const rememberedToken = getRememberedAdminToken();
             const useRememberedToken = !password && Boolean(rememberedToken);
             const loginBtn = document.querySelector('.admin-btn-login');
+            if (loginBtn?.disabled) return;
 
             if (!password && !rememberedToken) {
                 alert('❌ Entrez le mot de passe administrateur.');
@@ -263,13 +264,17 @@
                     ? { action: 'verify', sessionToken: rememberedToken }
                     : { action: 'verify', password, remember: Boolean(rememberInput && rememberInput.checked) };
 
-                const res = await fetch(GALLERY_API_URL, {
+                const res = await fetchWithTimeout(GALLERY_API_URL, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(requestBody)
-                });
+                }, 15000);
                 const data = await res.json().catch(() => ({}));
-                if (!res.ok || !data.ok) throw new Error(data.error || 'Mot de passe incorrect');
+                if (!res.ok || !data.ok) {
+                    const error = new Error(data.error || 'Connexion non confirmée');
+                    error.status = res.status;
+                    throw error;
+                }
 
                 if (useRememberedToken) {
                     adminSessionToken = rememberedToken;
@@ -291,7 +296,8 @@
                 updateAdminPhotosList();
                 showSuccessMessage('✓ Connexion réussie !');
             } catch (e) {
-                if (useRememberedToken) {
+                // Une panne réseau ou une erreur serveur ne révoque pas un appareil mémorisé.
+                if (useRememberedToken && e.status === 401) {
                     clearRememberedAdminToken();
                     adminSessionToken = null;
                     updateRememberedAdminUi();

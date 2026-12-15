@@ -501,10 +501,14 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
         }
 
         // === FORM HANDLING ===
-        function handleSubmit(e) {
+        let contactSending = false;
+        async function handleSubmit(e) {
             e.preventDefault();
             const form = e.target;
             const submitBtn = form.querySelector('.submit-btn');
+            if (contactSending) return;
+            const fallbackLink = document.getElementById('contactMailFallback');
+            if (fallbackLink) fallbackLink.hidden = true;
 
             // === 1. HONEYPOT — si le champ caché est rempli, c'est un bot ===
             if (form.elements['website'] && form.elements['website'].value !== '') {
@@ -513,7 +517,6 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 form.reset();
                 clearContactFormValidation(form);
                 setContactFormStatus('Message envoyé avec succès.', false);
-                setTimeout(() => toggleContact(), 1500);
                 return;
             }
 
@@ -568,6 +571,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
             fields.forEach(({ el }) => el.classList.remove('valid'));
 
             // === 3. ANTI-DOUBLE-ENVOI ===
+            contactSending = true;
             submitBtn.disabled = true;
             submitBtn.textContent = 'Envoi en cours…';
             setContactFormStatus('Envoi en cours…', false);
@@ -583,67 +587,56 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 _captcha: 'false'
             };
 
-            // EMAIL EN CLAIR — ne pas laisser Cloudflare obfusquer cette ligne
-            fetch('https://formsubmit.co/ajax/royrenebridge@gmail.com', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify(jsonBody)
-            })
-            .then(response => {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15000);
+            // Conserver les données du visiteur en cas d'échec ou de délai dépassé.
+            try {
+                const response = await fetch('https://formsubmit.co/ajax/royrenebridge@gmail.com', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify(jsonBody),
+                    signal: controller.signal
+                });
                 if (!response.ok) throw new Error('HTTP ' + response.status);
-                return response.json();
-            })
-            .then(data => {
-                if (data.success === "true" || data.success === true) {
-                    showSuccessMessage('✓ Message envoyé avec succès !');
+                const data = await response.json();
+                if (data.success !== 'true' && data.success !== true) throw new Error('Envoi non confirmé');
+                const unchanged = ['name','phone','email','message'].every(key => form.elements[key].value === formData.get(key));
+                if (unchanged) {
                     form.reset();
                     clearContactFormValidation(form);
-                    setContactFormStatus('Message envoyé avec succès.', false);
-                    setTimeout(() => toggleContact(), 1500);
-                } else {
-                    throw new Error('Erreur d\'envoi');
                 }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                // Fallback : ouvrir le client mail
-                const name    = formData.get('name') || '';
-                const phone   = formData.get('phone') || '';
-                const email   = formData.get('email') || '';
-                const message = formData.get('message') || '';
+                showSuccessMessage('✓ Message envoyé avec succès !');
+                setContactFormStatus(unchanged ? 'Message envoyé avec succès.' : 'Message initial envoyé. Vos nouvelles modifications sont conservées.', false);
+            } catch (error) {
+                console.error('Échec de confirmation de l’envoi :', error.name);
                 const body = encodeURIComponent(
-                    'Nom : ' + name + '\n' +
-                    'Téléphone : ' + phone + '\n' +
-                    'Email : ' + email + '\n\n' +
-                    message
+                    'Nom : ' + (form.elements.name.value || '') + '\n' +
+                    'Téléphone : ' + (form.elements.phone.value || '') + '\n' +
+                    'Email : ' + (form.elements.email.value || '') + '\n\n' +
+                    (form.elements.message.value || '')
                 );
-                const mailto = 'mailto:royrenebridge@gmail.com?subject=' +
-                    encodeURIComponent('Message depuis le site BCRR') +
-                    '&body=' + body;
-                window.location.href = mailto;
-                showSuccessMessage('📧 Ouverture de votre messagerie…');
-                form.reset();
-                clearContactFormValidation(form);
-                setContactFormStatus('Ouverture de votre messagerie…', false);
-                setTimeout(() => toggleContact(), 2000);
-            })
-            .finally(() => {
-                // On ne réactive le bouton que si la modale est encore ouverte
-                if (document.getElementById('contactModal') &&
-                    document.getElementById('contactModal').classList.contains('active')) {
-                    submitBtn.disabled = false;
-                    submitBtn.textContent = 'Envoyer';
+                if (fallbackLink) {
+                    fallbackLink.href = 'mailto:royrenebridge@gmail.com?subject=' +
+                        encodeURIComponent('Message depuis le site BCRR') + '&body=' + body;
+                    fallbackLink.hidden = false;
                 }
-            });
+                setContactFormStatus('L’envoi n’a pas pu être confirmé. Votre message est conservé. Vous pouvez réessayer ou utiliser votre messagerie.', true);
+            } finally {
+                clearTimeout(timer);
+                contactSending = false;
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Envoyer';
+            }
         }
 
         // Validation en temps réel — feedback immédiat dès que l'utilisateur quitte un champ
         document.addEventListener('DOMContentLoaded', function() {
             const form = document.getElementById('contactForm');
             if (!form) return;
+            form.addEventListener('input', () => {
+                const link = document.getElementById('contactMailFallback');
+                if (link) link.hidden = true;
+            });
             const realTimeRules = [
                 { name: 'name',    errId: 'err-name',    test: v => v.trim().length >= 2,                             msg: 'Veuillez entrer votre nom et prénom.' },
                 { name: 'phone',   errId: 'err-phone',   test: v => (v.replace(/\D/g, '').length >= 10),             msg: 'Numéro invalide (min. 10 chiffres).' },

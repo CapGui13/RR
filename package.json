@@ -7,6 +7,9 @@
     "node": ">=18"
   },
   "dependencies": {
-    "sharp": "^0.34.5"
+    "sharp": "0.34.5"
+  },
+  "scripts": {
+    "test": "node --check js/main.js && node --check js/gallery.js && node --check api/gallery.js && node --test tests/*.test.cjs"
   }
 }

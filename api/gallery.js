@@ -73,6 +73,7 @@ const MAX_REORDER_ITEMS = 500;
 const failedAttempts = new Map();
 const MAX_ATTEMPTS_BEFORE_LOCKOUT = 8;
 const LOCKOUT_MS = 5 * 60 * 1000;
+const MAX_TRACKED_IPS = 10000;
 
 function getClientIp(req) {
   const fwd = req.headers['x-forwarded-for'];
@@ -99,6 +100,13 @@ async function checkRateLimit(ip) {
 }
 
 function recordFailedAttempt(ip) {
+  const now = Date.now();
+  if (failedAttempts.size >= MAX_TRACKED_IPS && !failedAttempts.has(ip)) {
+    for (const [key, value] of failedAttempts) {
+      if (now - value.lastAttempt >= LOCKOUT_MS) failedAttempts.delete(key);
+    }
+    if (failedAttempts.size >= MAX_TRACKED_IPS) failedAttempts.delete(failedAttempts.keys().next().value);
+  }
   const entry = failedAttempts.get(ip) || { count: 0, lastAttempt: 0 };
   entry.count += 1;
   entry.lastAttempt = Date.now();
@@ -148,7 +156,7 @@ function createAdminSessionToken() {
 }
 
 function verifyAdminSessionToken(token) {
-  if (!ADMIN_SESSION_SECRET || typeof token !== 'string') return false;
+  if (!ADMIN_SESSION_SECRET || typeof token !== 'string' || token.length > 1024) return false;
   const parts = token.split('.');
   if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
 
@@ -214,6 +222,7 @@ function hasExpectedImageSignature(buffer, mime) {
 function parseImageDataUrl(image) {
   if (typeof image !== 'string') return { error: 'Format d\'image invalide' };
 
+  if (image.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 128) return { error: 'Image trop volumineuse (3 Mo maximum)' };
   const match = /^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/.exec(image);
   if (!match) return { error: 'Format d\'image non autorisé (JPEG, PNG, WebP ou GIF uniquement)' };
 
@@ -229,9 +238,26 @@ function parseImageDataUrl(image) {
   return { mime, ext: MIME_EXT[mime], base64Data };
 }
 
+// Décoder et réencoder les images : refuse les fichiers corrompus et supprime EXIF/GPS.
+async function sanitizeImage(parsed) {
+  const sharp = require('sharp');
+  const input = Buffer.from(parsed.base64Data, 'base64');
+  const animated = parsed.ext === 'gif' || parsed.ext === 'webp';
+  let pipeline = sharp(input, { animated, failOn: 'warning', limitInputPixels: 40000000 });
+  const metadata = await pipeline.metadata();
+  if (!metadata.width || !metadata.height || metadata.width * (metadata.pageHeight || metadata.height) * (metadata.pages || 1) > 40000000) {
+    throw new Error('Dimensions trop importantes');
+  }
+  if ((metadata.pages || 1) === 1) pipeline = pipeline.rotate();
+  const output = await pipeline.toFormat(parsed.ext === 'jpg' ? 'jpeg' : parsed.ext).toBuffer();
+  if (!output.length || output.length > MAX_IMAGE_BYTES) throw new Error('Image trop volumineuse après traitement');
+  return { ...parsed, base64Data: output.toString('base64') };
+}
+
 async function ghFetch(path, options = {}) {
   return fetch(`${API_BASE}${path}`, {
     ...options,
+    signal: options.signal || AbortSignal.timeout(15000),
     headers: {
       'Authorization': `Bearer ${GITHUB_TOKEN}`,
       'Accept': 'application/vnd.github+json',
@@ -327,6 +353,9 @@ async function serveThumbnail(req, res) {
 
 module.exports = async function handler(req, res) {
   const corsAllowed = applyCors(req, res);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Cache-Control', 'no-store');
 
   if (req.method === 'OPTIONS') {
     if (!corsAllowed) { res.status(403).end(); return; }
@@ -341,7 +370,9 @@ module.exports = async function handler(req, res) {
   if (typeof body === 'string') {
     try { body = JSON.parse(body); } catch { body = {}; }
   }
-  body = body || {};
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    res.status(400).json({ ok: false, error: 'Requête invalide' }); return;
+  }
   const { action, password, sessionToken } = body;
   const ip = getClientIp(req);
   const sessionIsValid = verifyAdminSessionToken(sessionToken);
@@ -377,9 +408,14 @@ module.exports = async function handler(req, res) {
       if (!title || !isValidCategory(category)) {
         res.status(400).json({ ok: false, error: 'Titre ou catégorie invalide' }); return;
       }
-      const parsedImage = parseImageDataUrl(body.image);
+      let parsedImage = parseImageDataUrl(body.image);
       if (parsedImage.error) {
         res.status(400).json({ ok: false, error: parsedImage.error }); return;
+      }
+      try { parsedImage = await sanitizeImage(parsedImage); }
+      catch (err) {
+        console.warn('Image refusée :', err.message);
+        res.status(400).json({ ok: false, error: 'Image illisible, corrompue ou trop volumineuse après traitement.' }); return;
       }
       const uploadKey = typeof body.uploadKey === 'string' && /^[a-zA-Z0-9-]{8,100}$/.test(body.uploadKey) ? body.uploadKey : null;
       let imageSha;
@@ -444,6 +480,6 @@ module.exports = async function handler(req, res) {
     res.status(400).json({ ok: false, error: 'Action inconnue' });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ ok: false, error: err.message || 'Erreur serveur' });
+    res.status(500).json({ ok: false, error: 'Erreur serveur. Réessayez dans quelques instants.' });
   }
 };

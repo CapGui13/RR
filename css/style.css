@@ -4116,3 +4116,7 @@
         backdrop-filter: none;
     }
 }
+
+/* LOT D : alternative explicite en cas d'échec d'envoi */
+.contact-mail-fallback:not([hidden]) { display:block; color:#fff; text-decoration:underline; font-weight:600; padding:.5rem 0; }
+.contact-privacy-note { color:#fff; font-size:.8rem; line-height:1.4; margin:.6rem 0; overflow-wrap:anywhere; }
