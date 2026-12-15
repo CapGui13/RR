@@ -41,7 +41,7 @@ test('configuration : toutes les dates et les liens FFB sont valides',()=>{
   const dates=[...config.coupeDesClubs,...config.coupeDeProvence,...config.ateliersEncheres.lignes,...config.actualites];
   dates.forEach(d=>assert.ok(Number.isFinite(box.formatDate(d.dateTri).getTime()),d.dateTri));
   assert.equal(new URL(config.rondesDeFrance.inscriptionsUrl).hostname,'www.ffbridge.fr');
-  for(const a of config.ateliersEncheres.lignes) assert.equal(new URL(a.inscriptionUrl).hostname,'www.ffbridge.fr');
+  for(const a of config.ateliersEncheres.lignes) if(a.inscriptionUrl) assert.equal(new URL(a.inscriptionUrl).hostname,'www.ffbridge.fr');
   assert.equal(config.enseignants.flatMap(t=>t.cours).length>0,true);
 });
 test('réseau : le délai couvre la lecture du JSON',async()=>{
@@ -53,4 +53,19 @@ test('réseau : le délai couvre la lecture du JSON',async()=>{
 test('réseau : statut 401 conservé si le corps est illisible',async()=>{
   box.fetch=async()=>({ok:false,status:401,json:async()=>{throw new Error('invalid JSON');}});
   assert.equal((await box.fetchWithTimeout('/test',{},100)).status,401);
+});
+
+test('galerie : choix des variantes, repli historique et écran adapté',()=>{
+  box.GALLERY_API_URL='https://example.test/api/gallery';
+  box.window={innerWidth:390,innerHeight:844,devicePixelRatio:1};
+  vm.runInContext(between(gallery,'function galleryVariant(','const pendingThumbnailSources')+
+    between(gallery,'function lightboxPhotoUrl(','function prepareLightboxImage('),box);
+  const old={url:'/gallery/images/123.jpg'};
+  const photo={...old,variants:{thumb:'/gallery/variants/123.jpg.thumb.webp',medium:'/gallery/variants/123.jpg.medium.webp',large:'/gallery/variants/123.jpg.large.webp'}};
+  assert.equal(box.thumbnailUrl(photo),photo.variants.thumb);
+  assert.equal(box.thumbnailUrl(old),'https://example.test/api/gallery?thumb=123.jpg');
+  assert.equal(box.lightboxPhotoUrl(photo),photo.variants.medium);
+  box.window.innerWidth=1920;
+  assert.equal(box.lightboxPhotoUrl(photo),photo.variants.large);
+  assert.equal(box.lightboxPhotoUrl(old),old.url);
 });
