@@ -538,7 +538,7 @@ layout: null
                                     <div class="info-block course-info{% if course.programme %} workshop-course-info{% endif %}">
                                         <h3>{{ course.niveau | escape }}</h3>
                                         <p class="course-teacher">Avec <strong>{{ teacher.nom | escape }}</strong></p>
-                                        {% if course.programme %}<p class="workshop-course-note">{{ rr[course.programme].note | escape }}</p>{% endif %}
+                                        {% if course.programme %}<p class="workshop-course-note">{{ rr[course.programme].note | escape }}{% if rr[course.programme].pauseNote %}<span class="workshop-pause-note">{{ rr[course.programme].pauseNote | escape }}</span>{% endif %}</p>{% endif %}
                                     </div>
                                     {% endif %}
                                     {% endfor %}{% endfor %}{% endfor %}
