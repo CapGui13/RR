@@ -23,6 +23,7 @@ const GITHUB_REPO = process.env.GITHUB_REPO;
 const BRANCH = process.env.GITHUB_BRANCH || 'main';
 const GALLERY_JSON_PATH = process.env.GALLERY_JSON_PATH || 'gallery/gallery.json';
 const GALLERY_IMAGES_DIR = process.env.GALLERY_IMAGES_DIR || 'gallery/images';
+const { buildGalleryVariants, variantPaths } = require('../lib/gallery-variants.cjs');
 
 
 function galleryImagePathFromUrl(url) {
@@ -418,7 +419,7 @@ module.exports = async function handler(req, res) {
         res.status(400).json({ ok: false, error: 'Image illisible, corrompue ou trop volumineuse après traitement.' }); return;
       }
       const uploadKey = typeof body.uploadKey === 'string' && /^[a-zA-Z0-9-]{8,100}$/.test(body.uploadKey) ? body.uploadKey : null;
-      let imageSha;
+      let imageSha, variantBlobs;
       const change = await commitGalleryChange(async snapshot => {
         if (uploadKey) {
           const existing = snapshot.items.find(p => p.uploadKey === uploadKey);
@@ -430,9 +431,17 @@ module.exports = async function handler(req, res) {
           imagePath = GALLERY_IMAGES_DIR + '/' + id + '.' + parsedImage.ext;
         } while (snapshot.items.some(p => p.id === id) || snapshot.files.has(imagePath));
         imageSha ||= await makeBlob(parsedImage.base64Data, 'base64');
-        const photo = { id, url: '/' + imagePath, title, category, ...(uploadKey ? { uploadKey } : {}) };
+        if (!variantBlobs) {
+          const generated = await buildGalleryVariants(Buffer.from(parsedImage.base64Data, 'base64'));
+          variantBlobs = await Promise.all(Object.entries(generated).map(async ([key, buffer]) =>
+            [key, await makeBlob(buffer.toString('base64'), 'base64')]));
+        }
+        const paths = variantPaths(imagePath);
+        const variants = Object.fromEntries(variantBlobs.map(([key]) => [key, '/' + paths[key]]));
+        const photo = { id, url: '/' + imagePath, title, category, variants, ...(uploadKey ? { uploadKey } : {}) };
         return { photo, items: [photo, ...snapshot.items],
-          entries: [{ path: imagePath, mode: '100644', type: 'blob', sha: imageSha }] };
+          entries: [{ path: imagePath, mode: '100644', type: 'blob', sha: imageSha },
+            ...variantBlobs.map(([key, sha]) => ({ path: paths[key], mode: '100644', type: 'blob', sha }))] };
       }, 'Ajout photo galerie : ' + title);
       res.status(200).json({ ok: true, photo: change.photo, items: change.items }); return;
     }
@@ -452,6 +461,11 @@ module.exports = async function handler(req, res) {
           const items = snapshot.items.filter(p => p.id !== id);
           const entries = path && snapshot.files.has(path) && !items.some(p => galleryImagePathFromUrl(p.url) === path)
             ? [{ path, mode: '100644', type: 'blob', sha: null }] : [];
+          if (path && !items.some(p => galleryImagePathFromUrl(p.url) === path)) {
+            for (const variant of Object.values(variantPaths(path))) {
+              if (snapshot.files.has(variant)) entries.push({ path: variant, mode: '100644', type: 'blob', sha: null });
+            }
+          }
           return { items, entries };
         }
         const items = snapshot.items.map(p => p.id !== id ? p :
