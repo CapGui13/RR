@@ -4044,5 +4044,13 @@
     outline-offset: 3px;
 }
 .news-photo-preview:not([hidden]) + .news-recent:not([hidden]) {
-    margin-top: .9rem;
+    margin-top: .75rem;
+}
+.news-photo-preview:not([hidden]) + .news-recent:not([hidden])::before {
+    content: "";
+    display: block;
+    width: 85%;
+    height: 2px;
+    margin: 0 auto 1.15rem;
+    background: linear-gradient(90deg, transparent, #d4af37, transparent);
 }
