@@ -1023,7 +1023,9 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                                 html += `<h3>${escapeHtml(c.niveau)}</h3>`;
                                 html += `<p class="course-teacher">Avec <strong>${escapeHtml(c.enseignant)}</strong></p>`;
                                 if (c.programme && CONFIG[c.programme]?.note) {
-                                    html += `<p class="workshop-course-note">${escapeHtml(CONFIG[c.programme].note)}</p>`;
+                                    const programme = CONFIG[c.programme];
+                                    const pauseNote = programme.pauseNote ? `<span class="workshop-pause-note">${escapeHtml(programme.pauseNote)}</span>` : '';
+                                    html += `<p class="workshop-course-note">${escapeHtml(programme.note)}${pauseNote}</p>`;
                                 }
                                 html += `</div>`;
                                 if (c.programme) html += renderAtelierProgramme(c.programme);
