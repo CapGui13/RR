@@ -49,7 +49,9 @@
 
         let currentLightboxIndex = 0;
         let filteredImages = [];
-        let currentUploadFile = null;
+        let currentUploadFiles = [];
+        let uploadPreviewUrls = [];
+        let isPublishingPhotos = false;
         let isAdminLoggedIn = false;
 
         // === ADMIN FUNCTIONS ===
@@ -104,6 +106,7 @@
         }
 
         function logoutAdmin() {
+            if (isPublishingPhotos) return;
             resetAdminUiToLogin();
             showSuccessMessage('✓ Déconnexion réussie.');
         }
@@ -141,7 +144,7 @@
                     <div id="uploadTab" class="admin-tab-content">
                         <div class="upload-zone" id="uploadZone"><div class="upload-icon">📸</div><p class="upload-text">Glissez-déposez vos photos ici</p><p class="upload-subtext">ou cliquez pour sélectionner</p><input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="admin-hidden-inline"></div>
                         <div id="uploadPreview" class="upload-preview"></div>
-                        <div id="uploadForm" class="admin-hidden-inline"><h3>Détails de la photo</h3><input type="text" id="photoTitle" placeholder="Titre de la photo *" class="admin-input"><select id="photoCategory" class="admin-input"><option value="">-- Choisir une catégorie --</option><option value="salle">La Salle</option><option value="tournois">Tournois</option><option value="cours">Cours</option><option value="events">Événements</option></select><div class="admin-actions"><button type="button" id="publishPhotoBtn" class="admin-btn-publish">✓ Publier</button><button type="button" id="cancelUploadBtn" class="admin-btn-cancel">✕ Annuler</button></div></div>
+                        <div id="uploadForm" class="admin-hidden-inline"><h3 id="uploadDetailsTitle">Détails de la photo</h3><input type="text" id="photoTitle" maxlength="120" placeholder="Titre de la photo *" class="admin-input"><select id="photoCategory" class="admin-input"><option value="">-- Choisir une catégorie --</option><option value="salle">La Salle</option><option value="tournois">Tournois</option><option value="cours">Cours</option><option value="events">Événements</option></select><div class="admin-actions"><button type="button" id="publishPhotoBtn" class="admin-btn-publish">✓ Publier</button><button type="button" id="cancelUploadBtn" class="admin-btn-cancel">✕ Annuler</button></div></div>
                     </div>
                     <div id="manageTab" class="admin-tab-content admin-hidden-inline"><div class="admin-photos-list" id="adminPhotosList"></div></div>
                 </div>
@@ -255,6 +258,7 @@
         }
 
         function switchAdminTab(event, tab) {
+            if (isPublishingPhotos) return;
             document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
             event.target.classList.add('active');
 
@@ -307,82 +311,144 @@
             });
         }
 
-        function handleFiles(files) {
-            if (files.length === 0) return;
-
-            const file = files[0];
-            if (!ALLOWED_UPLOAD_MIME.has(file.type)) {
-                alert('Format non autorisé. Utilisez une image JPEG, PNG, WebP ou GIF.');
-                return;
-            }
-            if (file.size > MAX_UPLOAD_BYTES) {
-                alert('Image trop volumineuse : 3 Mo maximum.');
-                return;
-            }
-
-            currentUploadFile = file;
-            const reader = new FileReader();
-
-            reader.onload = (e) => {
-                document.getElementById('uploadPreview').innerHTML = `
-                    <div class="preview-item">
-                        <img src="${e.target.result}" alt="Preview">
-                    </div>
-                `;
-                document.getElementById('uploadForm').style.display = 'block';
-                document.getElementById('photoTitle').value = file.name.replace(/\.[^/.]+$/, "");
-            };
-
-            reader.readAsDataURL(file);
+        function defaultPhotoTitle(file) {
+            return (file.name.replace(/\.[^/.]+$/, '').trim() || 'Photo').slice(0, 120);
         }
 
-        function publishPhoto() {
-            const title = document.getElementById('photoTitle').value;
-            const category = document.getElementById('photoCategory').value;
+        function renderUploadPreview() {
+            const preview = document.getElementById('uploadPreview');
+            uploadPreviewUrls.forEach(url => URL.revokeObjectURL(url));
+            uploadPreviewUrls = [];
+            preview.replaceChildren();
+            currentUploadFiles.forEach(file => {
+                const item = document.createElement('div');
+                item.className = 'preview-item';
+                const img = document.createElement('img');
+                const url = URL.createObjectURL(file);
+                uploadPreviewUrls.push(url);
+                img.src = url;
+                img.alt = file.name;
+                img.title = file.name;
+                item.appendChild(img);
+                preview.appendChild(item);
+            });
+            const count = currentUploadFiles.length;
+            document.getElementById('uploadForm').style.display = count ? 'block' : 'none';
+            document.getElementById('uploadDetailsTitle').textContent =
+                count > 1 ? count + ' photos à publier' : 'Détails de la photo';
+            document.getElementById('photoTitle').placeholder =
+                count > 1 ? 'Titre commun (facultatif)' : 'Titre de la photo *';
+            document.getElementById('publishPhotoBtn').textContent =
+                count > 1 ? '✓ Publier les ' + count + ' photos' : '✓ Publier';
+        }
 
-            if (!title || !category) {
-                alert('Veuillez remplir tous les champs');
+        function handleFiles(files) {
+            if (isPublishingPhotos || !files.length) return;
+            const valid = [];
+            const rejected = [];
+            for (const file of Array.from(files)) {
+                if (!ALLOWED_UPLOAD_MIME.has(file.type)) {
+                    rejected.push(file.name + ' : format non autorisé');
+                } else if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
+                    rejected.push(file.name + ' : fichier vide ou supérieur à 3 Mo');
+                } else {
+                    valid.push(file);
+                }
+            }
+            if (fileInput) fileInput.value = '';
+            if (valid.length) {
+                currentUploadFiles = valid;
+                document.getElementById('photoTitle').value =
+                    valid.length === 1 ? defaultPhotoTitle(valid[0]) : '';
+                renderUploadPreview();
+            }
+            if (rejected.length) {
+                alert('Photos non retenues :\n' + rejected.join('\n') +
+                    '\nFormats autorisés : JPEG, PNG, WebP et GIF (3 Mo maximum par photo).');
+            }
+        }
+
+        function readPhotoDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(new Error('Lecture du fichier impossible'));
+                reader.onabort = () => reject(new Error('Lecture du fichier interrompue'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function publishPhoto() {
+            if (isPublishingPhotos || !currentUploadFiles.length) return;
+            const title = document.getElementById('photoTitle').value.trim();
+            const category = document.getElementById('photoCategory').value;
+            if (!category || (currentUploadFiles.length === 1 && !title)) {
+                alert('Veuillez remplir tous les champs obligatoires');
                 return;
             }
 
-            const publishBtn = document.querySelector('.admin-btn-publish');
-            if (publishBtn) { publishBtn.disabled = true; publishBtn.textContent = 'Publication…'; }
-
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                try {
-                    // e.target.result est un data URL base64 — envoyé au serveur qui
-                    // committe le fichier + met à jour gallery.json via l'API GitHub.
-                    const { photo } = await galleryApiCall({
-                        action: 'upload',
-                        image: e.target.result,
-                        title,
-                        category
-                    });
-
-                    galleryImages.unshift(photo);
-                    showSuccessMessage('✓ Photo publiée avec succès !');
-                    cancelUpload();
-                    filterGallery('all', document.querySelector('.filter-btn.active') || null);
-                    updateAdminPhotosList();
-                } catch (err) {
-                    console.error('Erreur publication photo :', err);
-                    alert('❌ Échec de la publication : ' + err.message);
-                } finally {
-                    if (publishBtn) { publishBtn.disabled = false; publishBtn.textContent = '✓ Publier'; }
+            const files = currentUploadFiles.slice();
+            const publishBtn = document.getElementById('publishPhotoBtn');
+            const controls = document.querySelectorAll('#photoTitle, #photoCategory, #cancelUploadBtn, #fileInput, #adminLogoutBtn, .admin-tab');
+            isPublishingPhotos = true;
+            publishBtn.disabled = true;
+            controls.forEach(control => { control.disabled = true; });
+            const failed = [];
+            let published = 0;
+            try {
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    publishBtn.textContent = 'Publication ' + (i + 1) + '/' + files.length + '…';
+                    try {
+                        const image = await readPhotoDataUrl(file);
+                        // Envoi séquentiel : chaque requête relit et met à jour le manifeste.
+                        const { photo } = await galleryApiCall({
+                            action: 'upload',
+                            image,
+                            title: title || defaultPhotoTitle(file),
+                            category
+                        });
+                        galleryImages.unshift(photo);
+                        published++;
+                    } catch (err) {
+                        console.error('Erreur publication photo :', err);
+                        failed.push({ file, error: err.message || 'Erreur inconnue' });
+                    }
                 }
-            };
-
-            reader.readAsDataURL(currentUploadFile);
+            } finally {
+                isPublishingPhotos = false;
+                publishBtn.disabled = false;
+                controls.forEach(control => { control.disabled = false; });
+                currentUploadFiles = failed.map(entry => entry.file);
+                if (currentUploadFiles.length) {
+                    if (currentUploadFiles.length === 1 && !title) {
+                        document.getElementById('photoTitle').value = defaultPhotoTitle(currentUploadFiles[0]);
+                    }
+                    renderUploadPreview();
+                } else {
+                    cancelUpload();
+                }
+            }
+            if (published) {
+                filterGallery('all', document.querySelector('.filter-btn.active') || null);
+                updateAdminPhotosList();
+                showSuccessMessage(published === 1 ? '✓ Photo publiée avec succès !' :
+                    '✓ ' + published + ' photos publiées avec succès !');
+            }
+            if (failed.length) {
+                alert(published + '/' + files.length + ' photos publiées. Échecs :\n' +
+                    failed.map(entry => entry.file.name + ' : ' + entry.error).join('\n') +
+                    '\nLes photos en échec restent sélectionnées pour réessayer.');
+            }
         }
 
         function cancelUpload() {
-            document.getElementById('uploadPreview').innerHTML = '';
-            document.getElementById('uploadForm').style.display = 'none';
+            if (isPublishingPhotos) return;
+            currentUploadFiles = [];
+            renderUploadPreview();
             document.getElementById('photoTitle').value = '';
             document.getElementById('photoCategory').value = '';
             if (fileInput) fileInput.value = '';
-            currentUploadFile = null;
         }
 
         function updateAdminPhotosList() {
