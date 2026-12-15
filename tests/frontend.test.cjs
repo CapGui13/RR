@@ -69,3 +69,48 @@ test('galerie : choix des variantes, repli historique et écran adapté',()=>{
   assert.equal(box.lightboxPhotoUrl(photo),photo.variants.large);
   assert.equal(box.lightboxPhotoUrl(old),old.url);
 });
+
+test('démarrage à froid : attendre les scripts defer même si le document est interactif',()=>{
+  const html=fs.readFileSync('index.html','utf8');
+  const start=html.indexOf('(function() {\n            var img = new Image();');
+  const end=html.indexOf('</script>',start);
+  assert.ok(start>=0 && end>start);
+  const source=html.slice(start,end);
+  for(const backgroundFirst of [true,false]){
+    const listeners=new Map(), classes=new Set(), bodyClasses=new Set(), frames=[];
+    let image, revealCount=0;
+    const context={
+      window:{innerWidth:1920},
+      document:{
+        readyState:'loading',
+        addEventListener(name,fn){if(!listeners.has(name)) listeners.set(name,[]);listeners.get(name).push(fn);},
+        documentElement:{classList:{add:name=>classes.add(name)}},
+        body:{classList:{add:name=>bodyClasses.add(name)}},
+        getElementById:()=>null
+      },
+      Image:function(){image=this;},
+      setTimeout:()=>1,clearTimeout:()=>{},
+      requestAnimationFrame:fn=>frames.push(fn)
+    };
+    vm.runInNewContext(source,context);
+    context.document.readyState='interactive';
+    const flush=()=>{while(frames.length) frames.shift()();};
+    const domReady=()=>{context.window._startReveal=()=>revealCount++;for(const fn of listeners.get('DOMContentLoaded')||[])fn();};
+    if(backgroundFirst){image.onload();flush();assert.equal(classes.has('rr-layout-ready'),false);domReady();}
+    else {domReady();image.onload();}
+    flush();
+    assert.equal(revealCount,1);
+    assert.ok(classes.has('rr-layout-ready'));
+    assert.equal(classes.has('rr-reveal-fallback'),false);
+  }
+});
+test('menu : le mode de secours ne neutralise pas le centrage CSS',()=>{
+  const css=fs.readFileSync('css/style.css','utf8');
+  const html=fs.readFileSync('index.html','utf8');
+  assert.match(css,/\.nav-card-container\s*\{\s*position:\s*absolute;\s*left:\s*50%;\s*transform:\s*translateX\(-50%\)/);
+  assert.match(css,/\.rr-reveal-fallback \.nav-card-container\s*\{\s*opacity:1!important;\s*transition:none!important;\s*animation:none!important;\s*\}/);
+  const fallback=css.split('\n').filter(line=>line.startsWith('.rr-reveal-fallback')&&line.includes('transform:none!important'));
+  assert.ok(fallback.every(line=>!line.includes('.nav-card-container')));
+  const noscript=html.match(/<noscript><style>(.*?)<\/style><\/noscript>/s)[1];
+  assert.ok(!noscript.split('}').some(rule=>rule.includes('.nav-card-container')&&rule.includes('transform:none')));
+});
