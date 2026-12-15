@@ -1111,13 +1111,14 @@
             const imageEl = document.getElementById('lightboxImg');
             const request = ++lightboxRequest;
             const preferred = lightboxPhotoUrl(img);
-            const preview = galleryVariant(img, 'thumb');
             imageEl.alt = img.title;
             imageEl.classList.remove('gallery-image-unavailable');
             const retry = document.getElementById('lightboxRetry');
             if (retry) retry.hidden = true;
             imageEl.onerror = null;
             imageEl.onload = null;
+            // Ne jamais afficher la miniature ni la photo précédente pendant le chargement.
+            imageEl.style.visibility = 'hidden';
 
             const showError = () => {
                 if (request !== lightboxRequest) return;
@@ -1127,22 +1128,23 @@
             const showFull = (url, fallback = true) => {
                 prepareLightboxImage(url, 'high').ready.then(() => {
                     if (request !== lightboxRequest) return;
-                    imageEl.onerror = showError;
-                    imageEl.onload = () => {
+                    const reveal = () => {
+                        if (request !== lightboxRequest) return;
                         imageEl.classList.remove('gallery-image-unavailable');
+                        imageEl.style.visibility = '';
                         if (retry) retry.hidden = true;
                     };
+                    imageEl.onerror = showError;
+                    imageEl.onload = reveal;
                     imageEl.src = url;
+                    // Une image déjà en cache peut être prête sans attendre un nouvel événement.
+                    if (imageEl.complete && imageEl.naturalWidth && imageEl.currentSrc === new URL(url, document.baseURI).href) reveal();
                 }).catch(() => {
                     if (request !== lightboxRequest) return;
                     if (fallback && url !== img.url) showFull(img.url, false);
                     else showError();
                 });
             };
-            const cached = lightboxPreloads.get(preferred)?.image;
-            if (cached?.complete && cached.naturalWidth) imageEl.src = preferred;
-            else if (preview) imageEl.src = preview;
-            else imageEl.removeAttribute('src');
             showFull(preferred);
             if (retry) retry.onclick = () => {
                 retry.hidden = true;
