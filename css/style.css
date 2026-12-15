@@ -1058,6 +1058,7 @@
         }
 
         .workshop-course-note {
+            white-space: pre-line;
             margin: 0.45rem 0 0;
             color: #6d6d6d;
             font-size: 0.68rem;
