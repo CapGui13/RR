@@ -516,6 +516,8 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
 
         // === OVERLAY MANAGEMENT ===
         const _overlayCleanup = {};
+        const _overlayFocusTimers = {};
+        const _overlayCloseTimers = {};
         const _overlayOpener = {};
 
         function loadLocationMap() {
@@ -539,12 +541,14 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
             const overlay = document.getElementById(id);
             const btn = document.querySelector(`[data-overlay="${id}"]`);
             if (!overlay) return;
+            clearTimeout(_overlayFocusTimers[id]);
+            clearTimeout(_overlayCloseTimers[id]);
 
             if (overlay.classList.contains('active')) {
                 overlay.classList.remove('active');
                 overlay.classList.add('closing');
                 setModalA11yState(overlay, false);
-                setTimeout(() => overlay.classList.remove('closing'), 300);
+                _overlayCloseTimers[id] = setTimeout(() => overlay.classList.remove('closing'), 300);
                 unlockScroll();
                 if (_overlayCleanup[id]) { _overlayCleanup[id](); delete _overlayCleanup[id]; }
                 if (btn) { btn.classList.remove('nav-active'); btn.setAttribute('aria-expanded', 'false'); }
@@ -564,8 +568,8 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 if (btn) { btn.classList.add('nav-active'); btn.setAttribute('aria-expanded', 'true'); }
 
                 if (id === 'galleryDropdown') {
-                    filteredImages = [...galleryImages];
-                    initGallery();
+                    filterGallery('all');
+                    if (!galleryLoaded) loadGalleryPublic().then(() => initGallery());
                 }
 
                 // Si l'utilisateur ouvre « Nous trouver » avant le préchargement différé,
@@ -575,7 +579,12 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 }
 
                 // Activate focus trap after a short delay to let the modal render
-                setTimeout(() => { _overlayCleanup[id] = trapFocus(overlay); }, 50);
+                _overlayFocusTimers[id] = setTimeout(() => {
+                    if (overlay.classList.contains('active') &&
+                        !document.getElementById('lightbox')?.classList.contains('active')) {
+                        _overlayCleanup[id] = trapFocus(overlay);
+                    }
+                }, 50);
             }
         }
 
@@ -911,6 +920,167 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
         // ================================================================
         // RENDU DEPUIS CONFIG — Ne pas modifier cette section
         // ================================================================
+        function renderNews() {
+            // --- ACTUALITÉS ---
+            const actContainer = document.getElementById('actualites-container');
+            if (actContainer) {
+                // Événements à venir : du plus proche au plus éloigné.
+                // Événements passés : du plus récent au plus ancien.
+                const newsSortKey = a => {
+                    const dates = (a.type === 'ateliers' ? (a.lignes || []).map(l => l.dateTri) : [a.dateTri])
+                        .filter(Boolean)
+                        .map(dateTri => ({ date: formatDate(dateTri), past: isDatePassed(dateTri) }))
+                        .filter(d => Number.isFinite(d.date.getTime()));
+                    const upcoming = dates.filter(d => !d.past);
+                    if (upcoming.length) return [0, Math.min(...upcoming.map(d => d.date.getTime()))];
+                    if (dates.length) return [1, -Math.max(...dates.map(d => d.date.getTime()))];
+                    return [2, 0];
+                };
+                const sortedNews = visibleNews(CONFIG.actualites).sort((a, b) => {
+                    const [groupA, dateA] = newsSortKey(a);
+                    const [groupB, dateB] = newsSortKey(b);
+                    return groupA - groupB || dateA - dateB;
+                });
+                const hasUpcomingNews = sortedNews.some(a => newsSortKey(a)[0] === 0);
+                const newsHtml = sortedNews.map(a => {
+                    if (a.type === 'ateliers') {
+                        const lignes = (a.lignes || []).map(l => `
+                            <li class="atelier-line" data-event-date="${escapeHtml(l.dateTri)}">
+                                <span class="atelier-date">${escapeHtml(l.dateAffichee)} :</span>
+                                <span class="atelier-theme">${escapeHtml(l.description)}</span>
+                            </li>
+                        `).join('');
+
+                        const intro = (a.introLignes || []).map(line => `<span>${escapeHtml(line)}</span>`).join('');
+
+                        return `<div class="event-item ateliers-item">
+                            <h4>${escapeHtml(a.titre)}</h4>
+                            <p class="atelier-intro">${intro}</p>
+                            <ul class="atelier-list">${lignes}</ul>
+                        </div>`;
+                    }
+
+                    const detail = a.detail ? `<p class="event-detail${a.variant === 'festival-highlight' ? ' event-detail-emphasis' : ''}">${escapeHtml(a.detail)}</p>` : '';
+                    const note = a.note ? `<p><strong>${escapeHtml(a.note)}</strong></p>` : '';
+                    const inscriptions = a.inscriptions?.length ? `
+                        <div class="festival-registration" aria-label="Inscriptions au Festival">
+                            ${a.inscriptions.map(lien => `<a class="festival-registration-link" href="${escapeHtml(lien.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(lien.label)}</a>`).join('')}
+                        </div>` : '';
+                    const descriptionClass = a.variant === 'festival-highlight' ? ' class="event-title"' : '';
+                    const posterSrc = a.image
+                        ? a.image + (a.image.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(window.RR_BUILD || '0')
+                        : '';
+                    const visual = a.image ? `
+                        <a class="event-visual-link" href="${escapeHtml(posterSrc)}" data-event-poster="${escapeHtml(posterSrc)}" data-event-poster-alt="${escapeHtml(a.imageAlt || a.description)}" aria-label="Voir l’affiche du Festival en grand">
+                            <img class="event-visual" src="${escapeHtml(posterSrc)}" alt="${escapeHtml(a.imageAlt || a.description)}" loading="lazy" decoding="async">
+                            <span class="event-visual-cta">Voir l’affiche</span>
+                        </a>` : '';
+                    const dateClass = a.dateRouge ? ' class="event-date-red"' : '';
+                    const itemClasses = ['event-item'];
+                    if (a.image) itemClasses.push('event-item-with-visual');
+                    if (a.variant) itemClasses.push(a.variant);
+                    return `<div class="${itemClasses.join(' ')}" data-event-date="${escapeHtml(a.dateTri)}">
+                        <div class="event-item-copy">
+                            <h4${dateClass}>${escapeHtml(a.dateAffichee)}</h4>
+                            <p${descriptionClass}>${escapeHtml(a.description)}</p>${detail}${note}${inscriptions}
+                        </div>${visual}
+                    </div>`;
+                }).join('');
+                if (hasUpcomingNews) {
+                    setNewsSectionLabel('Actualités');
+                    actContainer.innerHTML = newsHtml;
+                } else {
+                    actContainer.innerHTML = `
+                        <section id="newsPhotoPreview" class="news-photo-preview" aria-label="Galerie" hidden>
+                            <div id="newsPhotoGrid" class="news-photo-grid"></div>
+                            <button type="button" id="newsPhotoAll" class="news-photo-all">Voir toute la galerie <span aria-hidden="true">→</span></button>
+                        </section>
+                        <section id="newsRecent" class="news-recent">
+                            ${newsHtml ? '<h3 id="newsRecentTitle" class="section-title news-recent-title" hidden>Actualités</h3>' + newsHtml : '<p id="newsEmpty">Aucune actualité pour le moment.</p>'}
+                        </section>`;
+                }
+
+                renderNewsPhotoPreview();
+                // Affiches des événements : ouverture en surimpression sur la page, sans nouvel onglet.
+                if (actContainer.dataset.posterBound) return;
+                actContainer.dataset.posterBound = '1';
+                const posterModal = document.getElementById('eventPosterModal');
+                const posterImg = document.getElementById('eventPosterImg');
+                const posterClose = document.getElementById('eventPosterClose');
+                let posterOpener = null;
+                let posterTrapCleanup = null;
+                let posterFocusTimer = null;
+                let posterCloseTimer = null;
+
+                const closeEventPoster = () => {
+                    if (!posterModal || !posterModal.classList.contains('active')) return;
+                    clearTimeout(posterFocusTimer);
+                    clearTimeout(posterCloseTimer);
+                    posterModal.classList.remove('active');
+                    posterModal.classList.add('closing');
+                    setModalA11yState(posterModal, false);
+                    unlockScroll();
+                    if (posterTrapCleanup) { posterTrapCleanup(); posterTrapCleanup = null; }
+                    const returnTarget = getFocusReturnTarget(posterOpener, null);
+                    posterOpener = null;
+                    if (returnTarget) returnTarget.focus({ preventScroll: true });
+                    posterCloseTimer = setTimeout(() => posterModal.classList.remove('closing'), 250);
+                };
+
+                actContainer.addEventListener('click', (event) => {
+                        const link = event.target.closest('[data-event-poster]');
+                        if (!link || !posterModal || !posterImg) return;
+                        event.preventDefault();
+                        if (posterModal.classList.contains('active')) return;
+                        clearTimeout(posterCloseTimer);
+                        clearTimeout(posterFocusTimer);
+                        posterOpener = link;
+                        posterImg.src = link.getAttribute('data-event-poster') || '';
+                        posterImg.alt = link.getAttribute('data-event-poster-alt') || 'Affiche de l’événement';
+                        posterModal.setAttribute('aria-label', posterImg.alt);
+                        setModalA11yState(posterModal, true);
+                        posterModal.classList.remove('closing');
+                        posterModal.classList.add('active');
+                        lockScroll();
+                        posterFocusTimer = setTimeout(() => {
+                            if (!posterModal.classList.contains('active')) return;
+                            posterClose?.focus({ preventScroll: true });
+                            posterTrapCleanup = trapFocus(posterModal);
+                        }, 50);
+                });
+
+                posterClose?.addEventListener('click', closeEventPoster);
+                posterModal?.addEventListener('click', (event) => {
+                    if (event.target === posterModal) closeEventPoster();
+                });
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape' && posterModal?.classList.contains('active')) closeEventPoster();
+                });
+            }
+
+        }
+
+        function localNewsDay() {
+            const now = new Date();
+            return [now.getFullYear(), now.getMonth(), now.getDate()].join('-');
+        }
+
+        function startNewsDateRefresh() {
+            let day = localNewsDay();
+            const check = () => {
+                const next = localNewsDay();
+                if (day === next) return;
+                // Ne pas reconstruire une galerie ouverte ou une affiche pendant la consultation.
+                if (document.getElementById('lightbox')?.classList.contains('active') ||
+                    document.getElementById('eventPosterModal')?.classList.contains('active')) return;
+                day = next;
+                renderNews();
+                updateDates();
+            };
+            setInterval(check, 60000);
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+        }
+
         function renderFromConfig() {
 
             // --- COURS ---
@@ -1216,131 +1386,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
             renderCoupe(CONFIG.coupeDesClubs,   'coupe-clubs-dates');
             renderCoupe(CONFIG.coupeDeProvence, 'coupe-provence-dates');
 
-            // --- ACTUALITÉS ---
-            const actContainer = document.getElementById('actualites-container');
-            if (actContainer) {
-                // Événements à venir : du plus proche au plus éloigné.
-                // Événements passés : du plus récent au plus ancien.
-                const newsSortKey = a => {
-                    const dates = (a.type === 'ateliers' ? (a.lignes || []).map(l => l.dateTri) : [a.dateTri])
-                        .filter(Boolean)
-                        .map(dateTri => ({ date: formatDate(dateTri), past: isDatePassed(dateTri) }))
-                        .filter(d => Number.isFinite(d.date.getTime()));
-                    const upcoming = dates.filter(d => !d.past);
-                    if (upcoming.length) return [0, Math.min(...upcoming.map(d => d.date.getTime()))];
-                    if (dates.length) return [1, -Math.max(...dates.map(d => d.date.getTime()))];
-                    return [2, 0];
-                };
-                const sortedNews = visibleNews(CONFIG.actualites).sort((a, b) => {
-                    const [groupA, dateA] = newsSortKey(a);
-                    const [groupB, dateB] = newsSortKey(b);
-                    return groupA - groupB || dateA - dateB;
-                });
-                const hasUpcomingNews = sortedNews.some(a => newsSortKey(a)[0] === 0);
-                const newsHtml = sortedNews.map(a => {
-                    if (a.type === 'ateliers') {
-                        const lignes = (a.lignes || []).map(l => `
-                            <li class="atelier-line" data-event-date="${escapeHtml(l.dateTri)}">
-                                <span class="atelier-date">${escapeHtml(l.dateAffichee)} :</span>
-                                <span class="atelier-theme">${escapeHtml(l.description)}</span>
-                            </li>
-                        `).join('');
-
-                        const intro = (a.introLignes || []).map(line => `<span>${escapeHtml(line)}</span>`).join('');
-
-                        return `<div class="event-item ateliers-item">
-                            <h4>${escapeHtml(a.titre)}</h4>
-                            <p class="atelier-intro">${intro}</p>
-                            <ul class="atelier-list">${lignes}</ul>
-                        </div>`;
-                    }
-
-                    const detail = a.detail ? `<p class="event-detail${a.variant === 'festival-highlight' ? ' event-detail-emphasis' : ''}">${escapeHtml(a.detail)}</p>` : '';
-                    const note = a.note ? `<p><strong>${escapeHtml(a.note)}</strong></p>` : '';
-                    const inscriptions = a.inscriptions?.length ? `
-                        <div class="festival-registration" aria-label="Inscriptions au Festival">
-                            ${a.inscriptions.map(lien => `<a class="festival-registration-link" href="${escapeHtml(lien.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(lien.label)}</a>`).join('')}
-                        </div>` : '';
-                    const descriptionClass = a.variant === 'festival-highlight' ? ' class="event-title"' : '';
-                    const posterSrc = a.image
-                        ? a.image + (a.image.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(window.RR_BUILD || '0')
-                        : '';
-                    const visual = a.image ? `
-                        <a class="event-visual-link" href="${escapeHtml(posterSrc)}" data-event-poster="${escapeHtml(posterSrc)}" data-event-poster-alt="${escapeHtml(a.imageAlt || a.description)}" aria-label="Voir l’affiche du Festival en grand">
-                            <img class="event-visual" src="${escapeHtml(posterSrc)}" alt="${escapeHtml(a.imageAlt || a.description)}" loading="lazy" decoding="async">
-                            <span class="event-visual-cta">Voir l’affiche</span>
-                        </a>` : '';
-                    const dateClass = a.dateRouge ? ' class="event-date-red"' : '';
-                    const itemClasses = ['event-item'];
-                    if (a.image) itemClasses.push('event-item-with-visual');
-                    if (a.variant) itemClasses.push(a.variant);
-                    return `<div class="${itemClasses.join(' ')}" data-event-date="${escapeHtml(a.dateTri)}">
-                        <div class="event-item-copy">
-                            <h4${dateClass}>${escapeHtml(a.dateAffichee)}</h4>
-                            <p${descriptionClass}>${escapeHtml(a.description)}</p>${detail}${note}${inscriptions}
-                        </div>${visual}
-                    </div>`;
-                }).join('');
-                if (hasUpcomingNews) {
-                    actContainer.innerHTML = newsHtml;
-                } else {
-                    actContainer.innerHTML = `
-                        <section id="newsPhotoPreview" class="news-photo-preview" aria-label="Galerie" hidden>
-                            <div id="newsPhotoGrid" class="news-photo-grid"></div>
-                            <button type="button" id="newsPhotoAll" class="news-photo-all">Voir toute la galerie <span aria-hidden="true">→</span></button>
-                        </section>
-                        <section id="newsRecent" class="news-recent">
-                            ${newsHtml ? '<h3 id="newsRecentTitle" class="section-title news-recent-title" hidden>Actualités</h3>' + newsHtml : '<p id="newsEmpty">Aucune actualité pour le moment.</p>'}
-                        </section>`;
-                }
-
-                // Affiches des événements : ouverture en surimpression sur la page, sans nouvel onglet.
-                const posterModal = document.getElementById('eventPosterModal');
-                const posterImg = document.getElementById('eventPosterImg');
-                const posterClose = document.getElementById('eventPosterClose');
-                let posterOpener = null;
-                let posterTrapCleanup = null;
-
-                const closeEventPoster = () => {
-                    if (!posterModal || !posterModal.classList.contains('active')) return;
-                    posterModal.classList.remove('active');
-                    posterModal.classList.add('closing');
-                    setModalA11yState(posterModal, false);
-                    unlockScroll();
-                    if (posterTrapCleanup) { posterTrapCleanup(); posterTrapCleanup = null; }
-                    const returnTarget = getFocusReturnTarget(posterOpener, null);
-                    posterOpener = null;
-                    if (returnTarget) returnTarget.focus({ preventScroll: true });
-                    setTimeout(() => posterModal.classList.remove('closing'), 250);
-                };
-
-                document.querySelectorAll('[data-event-poster]').forEach(link => {
-                    link.addEventListener('click', (event) => {
-                        if (!posterModal || !posterImg) return;
-                        event.preventDefault();
-                        posterOpener = link;
-                        posterImg.src = link.getAttribute('data-event-poster') || '';
-                        posterImg.alt = link.getAttribute('data-event-poster-alt') || 'Affiche de l’événement';
-                        posterModal.setAttribute('aria-label', posterImg.alt);
-                        setModalA11yState(posterModal, true);
-                        posterModal.classList.remove('closing');
-                        posterModal.classList.add('active');
-                        lockScroll();
-                        setTimeout(() => {
-                            posterClose?.focus({ preventScroll: true });
-                            posterTrapCleanup = trapFocus(posterModal);
-                        }, 50);
-                    });
-                });
-
-                posterClose?.addEventListener('click', closeEventPoster);
-                posterModal?.addEventListener('click', (event) => {
-                    if (event.target === posterModal) closeEventPoster();
-                });
-                document.addEventListener('keydown', (event) => {
-                    if (event.key === 'Escape' && posterModal?.classList.contains('active')) closeEventPoster();
-                });
-            }
+            renderNews();
 
             // --- TARIFS ---
             const t = CONFIG.tarifs;
@@ -1402,9 +1448,8 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
 
         document.addEventListener('DOMContentLoaded', async () => {
             renderFromConfig();
-            await loadGalleryPublic();
-            filteredImages = [...galleryImages];
-            initGallery();
+            loadGalleryPublic().then(() => initGallery());
+            startNewsDateRefresh();
 
             initUploadListeners();
             updateDates();

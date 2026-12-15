@@ -454,6 +454,7 @@
                             category
                         });
                         if (!galleryImages.some(p => p.id === photo.id)) galleryImages.unshift(photo);
+                        galleryLoaded = true;
                         published++;
                     } catch (err) {
                         console.error('Erreur publication photo :', err);
@@ -596,6 +597,7 @@
                 const response = await galleryApiCall(payload);
                 if (Array.isArray(response.items)) {
                     galleryImages = normalizeGallery(response.items);
+                    galleryLoaded = true;
                 } else {
                     // Compatibilité avec l'API précédente pendant le déploiement.
                     const p = galleryImages.find(p => p.id === payload.id);
@@ -690,6 +692,15 @@
             return selected.map(url => byUrl.get(url));
         }
 
+        function setNewsSectionLabel(label) {
+            const heading = document.querySelector('#card-content-actu > .section-title');
+            const toggle = document.querySelector('[aria-controls="card-content-actu"]');
+            const toggleTitle = toggle?.querySelector('.section-card-toggle-title');
+            if (heading) heading.textContent = label;
+            if (toggleTitle) toggleTitle.textContent = label;
+            if (toggle) toggle.setAttribute('aria-label', 'Section ' + label + ' — afficher ou masquer');
+        }
+
         function renderNewsPhotoPreview() {
             const section = document.getElementById('newsPhotoPreview');
             if (!section) return;
@@ -701,15 +712,9 @@
             newsPhotoSelection = photos.map(p => p.url);
             const hasPhotos = photos.length > 0;
             section.hidden = !hasPhotos;
-            const heading = document.querySelector('#card-content-actu > .section-title');
-            const toggle = document.querySelector('[aria-controls="card-content-actu"]');
-            const toggleTitle = toggle?.querySelector('.section-card-toggle-title');
-            const label = hasPhotos ? 'Galerie' : 'Actualités';
-            if (heading) heading.textContent = label;
-            if (toggleTitle) toggleTitle.textContent = label;
-            if (toggle) toggle.setAttribute('aria-label', 'Section ' + label + ' — afficher ou masquer');
+            setNewsSectionLabel(hasPhotos ? 'Galerie' : 'Actualités');
             if (recentTitle) recentTitle.hidden = !hasPhotos;
-            if (recent && empty) recent.hidden = Boolean(photos.length);
+            if (recent && empty) recent.hidden = hasPhotos;
             const signature = JSON.stringify(photos.map(p => [p.url, p.title]));
             if (signature === newsPhotoSignature && grid === newsPhotoRenderedGrid) return;
             newsPhotoSignature = signature;

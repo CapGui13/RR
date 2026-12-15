@@ -4054,3 +4054,27 @@
     margin: 0 auto 1.15rem;
     background: linear-gradient(90deg, transparent, #d4af37, transparent);
 }
+
+/* La visionneuse conserve ses commandes au-dessus de toutes les photos. */
+.lightbox-img { position: relative; z-index: 0; }
+.lightbox-prev, .lightbox-next, .lightbox-close,
+.lightbox-caption, .lightbox-counter, .lightbox-retry { z-index: 2; }
+.lightbox-prev[hidden], .lightbox-next[hidden], .lightbox-retry[hidden] { display: none !important; }
+.lightbox-retry {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    max-width: 70%;
+    background: #fff;
+    color: #1a4d2e;
+    padding: .8rem 1rem;
+    border-radius: 8px;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+}
+.gallery-image-unavailable { color: #555; background: #e8e8e8; }
+.lightbox-img.gallery-image-unavailable { visibility: hidden; }
+.gallery-empty-message { grid-column: 1 / -1; text-align: center; }
+.lightbox button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
