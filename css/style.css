@@ -4141,7 +4141,9 @@
 .contact-privacy-note { color:#fff; font-size:.8rem; line-height:1.4; margin:.6rem 0; overflow-wrap:anywhere; }
 
 /* Lot E : affichage de secours si le script principal ne démarre pas. */
-.rr-reveal-fallback .section-card,.rr-reveal-fallback .header-content,.rr-reveal-fallback .nav-card-container,.rr-reveal-fallback .logo-right-inner,.rr-reveal-fallback .nav-facebook-wrap>.facebook-icon,.rr-reveal-fallback .reveal,.rr-reveal-fallback .reveal-down { opacity:1!important; transform:none!important; clip-path:none!important; -webkit-clip-path:none!important; animation:none!important; }
+.rr-reveal-fallback .section-card,.rr-reveal-fallback .header-content,.rr-reveal-fallback .logo-right-inner,.rr-reveal-fallback .nav-facebook-wrap>.facebook-icon,.rr-reveal-fallback .reveal,.rr-reveal-fallback .reveal-down { opacity:1!important; transform:none!important; clip-path:none!important; -webkit-clip-path:none!important; animation:none!important; }
+/* Le transform de la nav assure le centrage desktop et ne doit pas être neutralisé. */
+.rr-reveal-fallback .nav-card-container { opacity:1!important; transition:none!important; animation:none!important; }
 .rr-reveal-fallback .section-card-toggle { display:none!important; }
 .rr-reveal-fallback .card-content { display:block!important; max-height:none!important; height:auto!important; overflow:visible!important; padding-top:18px!important; }
 .rr-reveal-fallback .card-content .section-title { display:block!important; }
