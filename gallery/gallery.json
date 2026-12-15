@@ -3,126 +3,231 @@
     "id": 1797327420507,
     "url": "/gallery/images/1797327420507.jpg",
     "title": "Noël 26 7",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1797327420507.jpg.thumb.webp",
+      "medium": "/gallery/variants/1797327420507.jpg.medium.webp",
+      "large": "/gallery/variants/1797327420507.jpg.large.webp"
+    }
   },
   {
     "id": 1797327412734,
     "url": "/gallery/images/1797327412734.jpg",
     "title": "Noël 26 6",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1797327412734.jpg.thumb.webp",
+      "medium": "/gallery/variants/1797327412734.jpg.medium.webp",
+      "large": "/gallery/variants/1797327412734.jpg.large.webp"
+    }
   },
   {
     "id": 1797327406129,
     "url": "/gallery/images/1797327406129.jpg",
     "title": "Noël 26 5",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1797327406129.jpg.thumb.webp",
+      "medium": "/gallery/variants/1797327406129.jpg.medium.webp",
+      "large": "/gallery/variants/1797327406129.jpg.large.webp"
+    }
   },
   {
     "id": 1797327398070,
     "url": "/gallery/images/1797327398070.jpg",
     "title": "Noël 26 4",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1797327398070.jpg.thumb.webp",
+      "medium": "/gallery/variants/1797327398070.jpg.medium.webp",
+      "large": "/gallery/variants/1797327398070.jpg.large.webp"
+    }
   },
   {
     "id": 1797327391464,
     "url": "/gallery/images/1797327391464.jpg",
     "title": "Noël 26 3",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1797327391464.jpg.thumb.webp",
+      "medium": "/gallery/variants/1797327391464.jpg.medium.webp",
+      "large": "/gallery/variants/1797327391464.jpg.large.webp"
+    }
   },
   {
     "id": 1797327382529,
     "url": "/gallery/images/1797327382529.jpg",
     "title": "Noël 26 2",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1797327382529.jpg.thumb.webp",
+      "medium": "/gallery/variants/1797327382529.jpg.medium.webp",
+      "large": "/gallery/variants/1797327382529.jpg.large.webp"
+    }
   },
   {
     "id": 1797327346759,
     "url": "/gallery/images/1797327346759.jpg",
     "title": "Noël 26 1",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1797327346759.jpg.thumb.webp",
+      "medium": "/gallery/variants/1797327346759.jpg.medium.webp",
+      "large": "/gallery/variants/1797327346759.jpg.large.webp"
+    }
   },
   {
     "id": 1793462429991,
     "url": "/gallery/images/1793462429991.jpg",
     "title": "Festival 10-26 5",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1793462429991.jpg.thumb.webp",
+      "medium": "/gallery/variants/1793462429991.jpg.medium.webp",
+      "large": "/gallery/variants/1793462429991.jpg.large.webp"
+    }
   },
   {
     "id": 1793017013776,
     "url": "/gallery/images/1793017013776.jpg",
     "title": "Festival 10-26 4",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1793017013776.jpg.thumb.webp",
+      "medium": "/gallery/variants/1793017013776.jpg.medium.webp",
+      "large": "/gallery/variants/1793017013776.jpg.large.webp"
+    }
   },
   {
     "id": 1793017039893,
     "url": "/gallery/images/1793017039893.jpg",
     "title": "Festival 10-26 3",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1793017039893.jpg.thumb.webp",
+      "medium": "/gallery/variants/1793017039893.jpg.medium.webp",
+      "large": "/gallery/variants/1793017039893.jpg.large.webp"
+    }
   },
   {
     "id": 1793017031544,
     "url": "/gallery/images/1793017031544.jpg",
     "title": "Festival 10-26 2",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1793017031544.jpg.thumb.webp",
+      "medium": "/gallery/variants/1793017031544.jpg.medium.webp",
+      "large": "/gallery/variants/1793017031544.jpg.large.webp"
+    }
   },
   {
     "id": 1793017023862,
     "url": "/gallery/images/1793017023862.jpg",
     "title": "Festival 10-26 1",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1793017023862.jpg.thumb.webp",
+      "medium": "/gallery/variants/1793017023862.jpg.medium.webp",
+      "large": "/gallery/variants/1793017023862.jpg.large.webp"
+    }
   },
   {
     "id": 1789548310895,
     "url": "/gallery/images/1789548310895.jpg",
     "title": "Asso 09-26 2",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1789548310895.jpg.thumb.webp",
+      "medium": "/gallery/variants/1789548310895.jpg.medium.webp",
+      "large": "/gallery/variants/1789548310895.jpg.large.webp"
+    }
   },
   {
     "id": 1789548302128,
     "url": "/gallery/images/1789548302128.jpg",
     "title": "Asso 09-26 1",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1789548302128.jpg.thumb.webp",
+      "medium": "/gallery/variants/1789548302128.jpg.medium.webp",
+      "large": "/gallery/variants/1789548302128.jpg.large.webp"
+    }
   },
   {
     "id": 1786695478953,
     "url": "/gallery/images/1786695478953.jpg",
     "title": "Alpilles 06-26 3",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1786695478953.jpg.thumb.webp",
+      "medium": "/gallery/variants/1786695478953.jpg.medium.webp",
+      "large": "/gallery/variants/1786695478953.jpg.large.webp"
+    }
   },
   {
     "id": 1786529418295,
     "url": "/gallery/images/1786529418295.jpg",
     "title": "Alpilles 06-26 2",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1786529418295.jpg.thumb.webp",
+      "medium": "/gallery/variants/1786529418295.jpg.medium.webp",
+      "large": "/gallery/variants/1786529418295.jpg.large.webp"
+    }
   },
   {
     "id": 1786529409262,
     "url": "/gallery/images/1786529409262.jpg",
     "title": "Alpilles 06-26 1",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1786529409262.jpg.thumb.webp",
+      "medium": "/gallery/variants/1786529409262.jpg.medium.webp",
+      "large": "/gallery/variants/1786529409262.jpg.large.webp"
+    }
   },
   {
     "id": 1786529443100,
     "url": "/gallery/images/1786529443100.jpg",
     "title": "Camargue 05-25 4",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1786529443100.jpg.thumb.webp",
+      "medium": "/gallery/variants/1786529443100.jpg.medium.webp",
+      "large": "/gallery/variants/1786529443100.jpg.large.webp"
+    }
   },
   {
     "id": 1786529449786,
     "url": "/gallery/images/1786529449786.jpg",
     "title": "Camargue 05-25 3",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1786529449786.jpg.thumb.webp",
+      "medium": "/gallery/variants/1786529449786.jpg.medium.webp",
+      "large": "/gallery/variants/1786529449786.jpg.large.webp"
+    }
   },
   {
     "id": 1786529436902,
     "url": "/gallery/images/1786529436902.jpg",
     "title": "Camargue 05-25 2",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1786529436902.jpg.thumb.webp",
+      "medium": "/gallery/variants/1786529436902.jpg.medium.webp",
+      "large": "/gallery/variants/1786529436902.jpg.large.webp"
+    }
   },
   {
     "id": 1786529429230,
     "url": "/gallery/images/1786529429230.jpg",
     "title": "Camargue 05-25 1",
-    "category": "events"
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1786529429230.jpg.thumb.webp",
+      "medium": "/gallery/variants/1786529429230.jpg.medium.webp",
+      "large": "/gallery/variants/1786529429230.jpg.large.webp"
+    }
   }
 ]
