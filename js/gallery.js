@@ -446,14 +446,15 @@
                         const image = await readPhotoDataUrl(file);
                         // Envoi séquentiel : chaque requête relit et met à jour le manifeste.
                         if (!uploadKeys.has(file)) uploadKeys.set(file, crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
-                        const { photo } = await galleryApiCall({
+                        const { photo, items } = await galleryApiCall({
                             action: 'upload',
                             image,
                             uploadKey: uploadKeys.get(file),
                             title: title || defaultPhotoTitle(file),
                             category
                         });
-                        if (!galleryImages.some(p => p.id === photo.id)) galleryImages.unshift(photo);
+                        if (Array.isArray(items)) galleryImages = normalizeGallery(items);
+                        else if (!galleryImages.some(p => p.id === photo.id)) galleryImages.unshift(photo);
                         galleryLoaded = true;
                         published++;
                     } catch (err) {
@@ -655,9 +656,38 @@
             return mutateAdminGallery({ action: 'delete', id }, 'Photo supprimée');
         }
 
+        let thumbnailSupport = null;
+        let thumbnailSupportPromise = null;
+
         function thumbnailUrl(photo) {
             const match = /^\/gallery\/images\/(\d+\.(?:jpg|jpeg|png|webp|gif))$/i.exec(photo.url);
             return match ? GALLERY_API_URL + '?thumb=' + encodeURIComponent(match[1]) : photo.url;
+        }
+
+        // Une seule détection par visite. Une API ancienne ou inaccessible ne
+        // provoque pas une requête en erreur pour chacune des photos.
+        function checkThumbnailSupport(photo) {
+            if (thumbnailSupport !== null) return Promise.resolve(thumbnailSupport);
+            if (thumbnailSupportPromise) return thumbnailSupportPromise;
+            const url = thumbnailUrl(photo);
+            if (url === photo.url) return Promise.resolve(false);
+            thumbnailSupportPromise = new Promise(resolve => {
+                const probe = new Image();
+                let finished = false;
+                const finish = value => {
+                    if (finished) return;
+                    finished = true;
+                    clearTimeout(timer);
+                    probe.onload = probe.onerror = null;
+                    thumbnailSupport = value;
+                    resolve(value);
+                };
+                const timer = setTimeout(() => finish(false), 1800);
+                probe.onload = () => finish(true);
+                probe.onerror = () => finish(false);
+                probe.src = url;
+            });
+            return thumbnailSupportPromise;
         }
 
         function setThumbnailSource(img, photo) {
@@ -672,7 +702,16 @@
                     img.alt = 'Photo indisponible : ' + photo.title;
                 }
             };
-            img.src = thumbnailUrl(photo);
+            const url = thumbnailUrl(photo);
+            if (url === photo.url || thumbnailSupport === false) {
+                img.src = photo.url;
+            } else if (thumbnailSupport === true) {
+                img.src = url;
+            } else {
+                checkThumbnailSupport(photo).then(supported => {
+                    img.src = supported ? url : photo.url;
+                });
+            }
         }
 
         // === APERÇU ALÉATOIRE DE LA GALERIE DANS LES ACTUALITÉS ===
