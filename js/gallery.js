@@ -729,9 +729,18 @@
         let _lightboxOpener = null;
 
         let lightboxImages = [];
+        let _lightboxAnimating = false;
+        let _lightboxQueue = [];
+        let _lightboxPhaseCleanup = null;
+        let _lightboxFocusTimer = null;
+        let _lightboxCloseTimer = null;
+        let _lightboxTouchTimer = null;
 
         function openLightbox(index, opener, images = filteredImages) {
             if (!images[index]) return;
+            resetLightboxMotion();
+            clearTimeout(_lightboxCloseTimer);
+            clearTimeout(_lightboxFocusTimer);
             lightboxImages = images.slice();
             currentLightboxIndex = index;
             updateLightbox();
@@ -741,15 +750,21 @@
             lb.classList.remove('closing');
             lb.classList.add('active');
             lockScroll();
-            setTimeout(() => { _lightboxTrapCleanup = trapFocus(lb); }, 50);
+            _lightboxFocusTimer = setTimeout(() => {
+                if (lb.classList.contains('active')) _lightboxTrapCleanup = trapFocus(lb);
+            }, 50);
         }
 
         function closeLightbox() {
             const lb = document.getElementById('lightbox');
+            if (!lb.classList.contains('active')) return;
+            resetLightboxMotion();
+            clearTimeout(_lightboxFocusTimer);
+            clearTimeout(_lightboxCloseTimer);
             lb.classList.remove('active');
             lb.classList.add('closing');
             setModalA11yState(lb, false);
-            setTimeout(() => lb.classList.remove('closing'), 300);
+            _lightboxCloseTimer = setTimeout(() => lb.classList.remove('closing'), 300);
             unlockScroll();
             if (_lightboxTrapCleanup) { _lightboxTrapCleanup(); _lightboxTrapCleanup = null; }
             const returnTarget = getFocusReturnTarget(_lightboxOpener, null);
@@ -757,7 +772,44 @@
             if (returnTarget) returnTarget.focus({ preventScroll: true });
         }
 
-        let _lightboxAnimating = false;
+        function resetLightboxMotion() {
+            if (_lightboxPhaseCleanup) _lightboxPhaseCleanup();
+            clearTimeout(_lightboxTouchTimer);
+            _lightboxAnimating = false;
+            _lightboxQueue = [];
+            _lbTouchActive = false;
+            _lbHorizontalDrag = false;
+            const img = document.getElementById('lightboxImg');
+            if (img) {
+                img.classList.remove('is-touch-dragging');
+                img.style.transition = '';
+                img.style.transform = '';
+                img.style.opacity = '';
+            }
+        }
+
+        // Une seule fin de phase, qu'elle provienne de transitionend ou du secours.
+        function awaitLightboxPhase(img, timeout, next) {
+            let done = false;
+            let timer;
+            const cleanup = () => {
+                done = true;
+                clearTimeout(timer);
+                img.removeEventListener('transitionend', onEnd);
+                if (_lightboxPhaseCleanup === cleanup) _lightboxPhaseCleanup = null;
+            };
+            const finish = () => {
+                if (done) return;
+                cleanup();
+                next();
+            };
+            const onEnd = e => {
+                if (e.target === img && e.propertyName === 'opacity') finish();
+            };
+            _lightboxPhaseCleanup = cleanup;
+            img.addEventListener('transitionend', onEnd);
+            timer = setTimeout(finish, timeout);
+        }
 
         function _advanceLightboxIndex(direction) {
             currentLightboxIndex += direction;
@@ -780,9 +832,25 @@
         }
 
         function navigateLightbox(direction, animated = true) {
-            if (!lightboxImages.length || _lightboxAnimating) return;
+            const lb = document.getElementById('lightbox');
+            if (!lb.classList.contains('active') || lightboxImages.length < 2) return;
+            direction = direction < 0 ? -1 : 1;
+            if (_lightboxAnimating) {
+                // Les clics rapides ne sont pas perdus : ils sont traités dans l'ordre.
+                _lightboxQueue.push(direction);
+                return;
+            }
+            clearTimeout(_lightboxTouchTimer);
+            _lbTouchActive = false;
+            _lbHorizontalDrag = false;
             const imageEl = document.getElementById('lightboxImg');
-            if (!animated || lightboxImages.length < 2 || !imageEl) {
+            if (!animated || !imageEl || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                if (imageEl) {
+                    imageEl.classList.remove('is-touch-dragging');
+                    imageEl.style.transition = '';
+                    imageEl.style.transform = '';
+                    imageEl.style.opacity = '';
+                }
                 _advanceLightboxIndex(direction);
                 updateLightbox();
                 return;
@@ -796,45 +864,25 @@
             imageEl.style.transform = `translate3d(${exitX}px, 0, 0)`;
             imageEl.style.opacity = '0';
 
-            const swapImage = () => {
-                imageEl.removeEventListener('transitionend', swapImage);
+            awaitLightboxPhase(imageEl, 220, () => {
                 _advanceLightboxIndex(direction);
                 updateLightbox();
-
-                /* La nouvelle photo entre depuis le côté opposé. Les voisines sont
-                   préchargées, donc l'iPad n'attend normalement pas le décodage ici. */
                 imageEl.style.transition = 'none';
                 imageEl.style.transform = `translate3d(${-exitX * 0.58}px, 0, 0)`;
                 imageEl.style.opacity = '0';
-
-                requestAnimationFrame(() => requestAnimationFrame(() => {
-                    imageEl.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease-out';
-                    imageEl.style.transform = 'translate3d(0, 0, 0)';
-                    imageEl.style.opacity = '1';
-                    const finish = () => {
-                        imageEl.removeEventListener('transitionend', finish);
-                        imageEl.style.transition = '';
-                        imageEl.style.transform = '';
-                        imageEl.style.opacity = '';
-                        _lightboxAnimating = false;
-                    };
-                    imageEl.addEventListener('transitionend', finish, { once: true });
-                    setTimeout(() => {
-                        if (_lightboxAnimating) {
-                            imageEl.removeEventListener('transitionend', finish);
-                            imageEl.style.transition = '';
-                            imageEl.style.transform = '';
-                            imageEl.style.opacity = '';
-                            _lightboxAnimating = false;
-                        }
-                    }, 420);
-                }));
-            };
-
-            imageEl.addEventListener('transitionend', swapImage, { once: true });
-            setTimeout(() => {
-                if (_lightboxAnimating && imageEl.style.opacity === '0') swapImage();
-            }, 260);
+                // Force le style initial avant l'animation d'entrée.
+                void imageEl.offsetWidth;
+                imageEl.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease-out';
+                imageEl.style.transform = 'translate3d(0, 0, 0)';
+                imageEl.style.opacity = '1';
+                awaitLightboxPhase(imageEl, 340, () => {
+                    imageEl.style.transition = '';
+                    imageEl.style.transform = '';
+                    imageEl.style.opacity = '';
+                    _lightboxAnimating = false;
+                    if (_lightboxQueue.length) navigateLightbox(_lightboxQueue.shift());
+                });
+            });
         }
 
         function updateLightbox() {
@@ -886,11 +934,14 @@
         let _lbTouchDx = 0;
         let _lbTouchDy = 0;
         let _lbHorizontalDrag = false;
+        let _lbTouchActive = false;
         const _lbEl = document.getElementById('lightbox');
         const _lbImg = document.getElementById('lightboxImg');
 
         _lbEl.addEventListener('touchstart', (e) => {
-            if (_lightboxAnimating || e.touches.length !== 1) return;
+            if (_lightboxAnimating || e.touches.length !== 1 || e.target.closest?.('button')) return;
+            clearTimeout(_lightboxTouchTimer);
+            _lbTouchActive = true;
             _lbTouchStartX = e.touches[0].clientX;
             _lbTouchStartY = e.touches[0].clientY;
             _lbTouchDx = 0;
@@ -900,7 +951,7 @@
         }, { passive: true });
 
         _lbEl.addEventListener('touchmove', (e) => {
-            if (_lightboxAnimating || e.touches.length !== 1) return;
+            if (!_lbTouchActive || _lightboxAnimating || e.touches.length !== 1) return;
             _lbTouchDx = e.touches[0].clientX - _lbTouchStartX;
             _lbTouchDy = e.touches[0].clientY - _lbTouchStartY;
 
@@ -917,7 +968,8 @@
         }, { passive: false });
 
         _lbEl.addEventListener('touchend', () => {
-            if (_lightboxAnimating) return;
+            if (!_lbTouchActive || _lightboxAnimating) return;
+            _lbTouchActive = false;
             _lbImg.classList.remove('is-touch-dragging');
 
             const shouldChange = _lbHorizontalDrag && Math.abs(_lbTouchDx) > 42;
@@ -927,8 +979,8 @@
                 _lbImg.style.transition = 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease-out';
                 _lbImg.style.transform = 'translate3d(0, 0, 0)';
                 _lbImg.style.opacity = '1';
-                setTimeout(() => {
-                    if (!_lightboxAnimating) {
+                _lightboxTouchTimer = setTimeout(() => {
+                    if (!_lightboxAnimating && !_lbTouchActive) {
                         _lbImg.style.transition = '';
                         _lbImg.style.transform = '';
                         _lbImg.style.opacity = '';
@@ -939,9 +991,18 @@
         }, { passive: true });
 
         _lbEl.addEventListener('touchcancel', () => {
+            if (!_lbTouchActive) return;
+            _lbTouchActive = false;
             _lbHorizontalDrag = false;
             _lbImg.classList.remove('is-touch-dragging');
             _lbImg.style.transition = 'transform 0.22s ease-out, opacity 0.18s ease-out';
             _lbImg.style.transform = 'translate3d(0, 0, 0)';
             _lbImg.style.opacity = '1';
+            _lightboxTouchTimer = setTimeout(() => {
+                if (!_lightboxAnimating && !_lbTouchActive) {
+                    _lbImg.style.transition = '';
+                    _lbImg.style.transform = '';
+                    _lbImg.style.opacity = '';
+                }
+            }, 300);
         }, { passive: true });
