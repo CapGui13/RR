@@ -1285,13 +1285,12 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                     actContainer.innerHTML = newsHtml;
                 } else {
                     actContainer.innerHTML = `
-                        <section id="newsPhotoPreview" class="news-photo-preview" aria-labelledby="newsPhotoTitle" hidden>
-                            <h3 id="newsPhotoTitle" class="news-photo-title">La vie du club en images</h3>
+                        <section id="newsPhotoPreview" class="news-photo-preview" aria-label="Galerie" hidden>
                             <div id="newsPhotoGrid" class="news-photo-grid"></div>
                             <button type="button" id="newsPhotoAll" class="news-photo-all">Voir toute la galerie <span aria-hidden="true">→</span></button>
                         </section>
                         <section id="newsRecent" class="news-recent">
-                            ${newsHtml ? '<h3 id="newsRecentTitle" class="news-photo-title" hidden>Actualités récentes</h3>' + newsHtml : '<p id="newsEmpty">Aucune actualité pour le moment.</p>'}
+                            ${newsHtml ? '<h3 id="newsRecentTitle" class="section-title news-recent-title" hidden>Actualités</h3>' + newsHtml : '<p id="newsEmpty">Aucune actualité pour le moment.</p>'}
                         </section>`;
                 }
 

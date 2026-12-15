@@ -3991,17 +3991,14 @@
 /* Actualités : aperçu de la galerie en l’absence d’événement à venir. */
 .news-photo-preview[hidden],
 .news-recent[hidden],
-.news-photo-title[hidden] {
+.news-recent-title[hidden] {
     display: none !important;
 }
 .news-photo-preview {
     text-align: center;
 }
-.news-photo-title {
-    color: #1a4d2e;
-    font-size: 1rem;
-    font-weight: 600;
-    margin: 0 0 .75rem;
+.news-recent-title:not([hidden]) {
+    display: block;
 }
 .news-photo-grid {
     display: grid;
@@ -4047,7 +4044,5 @@
     outline-offset: 3px;
 }
 .news-photo-preview:not([hidden]) + .news-recent:not([hidden]) {
-    border-top: 1px solid #d6ddd8;
-    margin-top: .5rem;
-    padding-top: 1rem;
+    margin-top: .9rem;
 }
