@@ -229,5 +229,104 @@
       "medium": "/gallery/variants/1786529429230.jpg.medium.webp",
       "large": "/gallery/variants/1786529429230.jpg.large.webp"
     }
+  },
+  {
+    "id": 1735689740106,
+    "url": "/gallery/images/1735689740106.webp",
+    "title": "Journée des élèves 2025",
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1735689740106.webp.thumb.webp",
+      "medium": "/gallery/variants/1735689740106.webp.medium.webp",
+      "large": "/gallery/variants/1735689740106.webp.large.webp"
+    }
+  },
+  {
+    "id": 1704067533724,
+    "url": "/gallery/images/1704067533724.webp",
+    "title": "Festival 2024 3",
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1704067533724.webp.thumb.webp",
+      "medium": "/gallery/variants/1704067533724.webp.medium.webp",
+      "large": "/gallery/variants/1704067533724.webp.large.webp"
+    }
+  },
+  {
+    "id": 1704067268346,
+    "url": "/gallery/images/1704067268346.webp",
+    "title": "Festival 2024 2",
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1704067268346.webp.thumb.webp",
+      "medium": "/gallery/variants/1704067268346.webp.medium.webp",
+      "large": "/gallery/variants/1704067268346.webp.large.webp"
+    }
+  },
+  {
+    "id": 1704067914501,
+    "url": "/gallery/images/1704067914501.webp",
+    "title": "Festival 2024 1",
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1704067914501.webp.thumb.webp",
+      "medium": "/gallery/variants/1704067914501.webp.medium.webp",
+      "large": "/gallery/variants/1704067914501.webp.large.webp"
+    }
+  },
+  {
+    "id": 1704067455221,
+    "url": "/gallery/images/1704067455221.webp",
+    "title": "Forum des associations 2024",
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1704067455221.webp.thumb.webp",
+      "medium": "/gallery/variants/1704067455221.webp.medium.webp",
+      "large": "/gallery/variants/1704067455221.webp.large.webp"
+    }
+  },
+  {
+    "id": 1704067382664,
+    "url": "/gallery/images/1704067382664.webp",
+    "title": "Cours Mumu 2024",
+    "category": "cours",
+    "variants": {
+      "thumb": "/gallery/variants/1704067382664.webp.thumb.webp",
+      "medium": "/gallery/variants/1704067382664.webp.medium.webp",
+      "large": "/gallery/variants/1704067382664.webp.large.webp"
+    }
+  },
+  {
+    "id": 1672531824596,
+    "url": "/gallery/images/1672531824596.webp",
+    "title": "Hyères 2023",
+    "category": "events",
+    "variants": {
+      "thumb": "/gallery/variants/1672531824596.webp.thumb.webp",
+      "medium": "/gallery/variants/1672531824596.webp.medium.webp",
+      "large": "/gallery/variants/1672531824596.webp.large.webp"
+    }
+  },
+  {
+    "id": 1672531575101,
+    "url": "/gallery/images/1672531575101.webp",
+    "title": "Interclubs D2 2023",
+    "category": "tournois",
+    "variants": {
+      "thumb": "/gallery/variants/1672531575101.webp.thumb.webp",
+      "medium": "/gallery/variants/1672531575101.webp.medium.webp",
+      "large": "/gallery/variants/1672531575101.webp.large.webp"
+    }
+  },
+  {
+    "id": 1672531530610,
+    "url": "/gallery/images/1672531530610.webp",
+    "title": "Tournoi 2023",
+    "category": "tournois",
+    "variants": {
+      "thumb": "/gallery/variants/1672531530610.webp.thumb.webp",
+      "medium": "/gallery/variants/1672531530610.webp.medium.webp",
+      "large": "/gallery/variants/1672531530610.webp.large.webp"
+    }
   }
 ]
