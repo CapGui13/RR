@@ -322,6 +322,26 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
             return date < today;
         }
 
+        // Les actualités restent visibles jusqu'au 14e jour inclus.
+        // Comparaison en jours calendaires pour éviter les écarts liés aux changements d'heure.
+        function isNewsExpired(dateStr, today = new Date()) {
+            if (!dateStr) return false;
+            const date = formatDate(dateStr);
+            if (!Number.isFinite(date.getTime())) return false;
+            const dayKey = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+            return dayKey(today) - dayKey(date) > 14 * 86400000;
+        }
+
+        function visibleNews(news, today = new Date()) {
+            return news.flatMap(a => {
+                if (a.type !== 'ateliers') return isNewsExpired(a.dateTri, today) ? [] : [a];
+                const lignes = a.lignes || [];
+                if (!lignes.length) return isNewsExpired(a.dateTri, today) ? [] : [a];
+                const remaining = lignes.filter(l => !isNewsExpired(l.dateTri, today));
+                return remaining.length ? [{ ...a, lignes: remaining }] : [];
+            });
+        }
+
         function updateDates() {
             // Mark past dates avec classe CSS
             document.querySelectorAll('[data-date]').forEach(el => {
@@ -1211,7 +1231,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                     if (dates.length) return [1, -Math.max(...dates.map(d => d.date.getTime()))];
                     return [2, 0];
                 };
-                const sortedNews = [...CONFIG.actualites].sort((a, b) => {
+                const sortedNews = visibleNews(CONFIG.actualites).sort((a, b) => {
                     const [groupA, dateA] = newsSortKey(a);
                     const [groupB, dateB] = newsSortKey(b);
                     return groupA - groupB || dateA - dateB;
@@ -1259,7 +1279,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                             <p${descriptionClass}>${escapeHtml(a.description)}</p>${detail}${note}${inscriptions}
                         </div>${visual}
                     </div>`;
-                }).join('');
+                }).join('') || '<p>Aucune actualité pour le moment.</p>';
 
                 // Affiches des événements : ouverture en surimpression sur la page, sans nouvel onglet.
                 const posterModal = document.getElementById('eventPosterModal');
