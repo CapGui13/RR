@@ -89,43 +89,52 @@
     }
   ],
   "ateliersEncheres": {
-    "note": "Ateliers ouverts à tous. Inscription sur le site de la Fédération, comme pour un tournoi du club.",
+    "note": "Ateliers ouverts à tous. Inscription sur le site de la Fédération, comme pour un tournoi du club : Inscriptions > S’inscrire > Tournoi de club > Ateliers. Pas d’ateliers les 19 et 26 février (vacances scolaires).",
     "lignes": [
       {
-        "dateAffichee": "06/11",
-        "dateTri": "06/11/2026",
-        "description": "Développements après une répétition à saut de l’ouverture",
-        "inscriptionUrl": "https://www.ffbridge.fr/competitions/entries/club-tournaments/509212/enter"
+        "dateAffichee": "15/01",
+        "dateTri": "15/01/2027",
+        "description": "Éviter l’adversaire dangereux — Frédéric"
       },
       {
-        "dateAffichee": "13/11",
-        "dateTri": "13/11/2026",
-        "description": "Donnes d’entraînement",
-        "inscriptionUrl": "https://www.ffbridge.fr/competitions/entries/club-tournaments/509219/enter"
+        "dateAffichee": "22/01",
+        "dateTri": "22/01/2027",
+        "description": "Donnes d’entraînement — Muriel"
       },
       {
-        "dateAffichee": "20/11",
-        "dateTri": "20/11/2026",
-        "description": "Les enchères d’essai : partielle ou manche ?",
-        "inscriptionUrl": "https://www.ffbridge.fr/competitions/entries/club-tournaments/509226/enter"
+        "dateAffichee": "29/01",
+        "dateTri": "29/01/2027",
+        "description": "Garde des couleurs pour jouer 3SA — Muriel"
       },
       {
-        "dateAffichee": "27/11",
-        "dateTri": "27/11/2026",
-        "description": "Les enchères déclic, espoir de chelem",
-        "inscriptionUrl": "https://www.ffbridge.fr/competitions/entries/club-tournaments/509236/enter"
+        "dateAffichee": "05/02",
+        "dateTri": "05/02/2027",
+        "description": "Intervention et réveil sur 1SA — Frédéric"
       },
       {
-        "dateAffichee": "04/12",
-        "dateTri": "04/12/2026",
-        "description": "Donnes d’entraînement",
-        "inscriptionUrl": "https://www.ffbridge.fr/competitions/entries/club-tournaments/533918/enter"
+        "dateAffichee": "12/02",
+        "dateTri": "12/02/2027",
+        "description": "Entraînement au match par 4 (en vue du challenge d’été du 28 avril) — Muriel"
       },
       {
-        "dateAffichee": "11/12",
-        "dateTri": "11/12/2026",
-        "description": "Réponses sur la redemande de l’ouvreur à 2 SA après 1 sur 1",
-        "inscriptionUrl": "https://www.ffbridge.fr/competitions/entries/club-tournaments/533921/enter"
+        "dateAffichee": "05/03",
+        "dateTri": "05/03/2027",
+        "description": "La 3ème couleur forcing — Frédéric"
+      },
+      {
+        "dateAffichee": "12/03",
+        "dateTri": "12/03/2027",
+        "description": "Intervention en sandwich — Muriel"
+      },
+      {
+        "dateAffichee": "19/03",
+        "dateTri": "19/03/2027",
+        "description": "Donnes d’application des thèmes précédents — Muriel"
+      },
+      {
+        "dateAffichee": "26/03",
+        "dateTri": "26/03/2027",
+        "description": "Entraînement au match par 4 — Muriel"
       }
     ]
   },
