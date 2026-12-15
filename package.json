@@ -5,5 +5,8 @@
   "description": "Backend serverless (Vercel) pour la galerie photo du Bridge Club Roy René",
   "engines": {
     "node": ">=18"
+  },
+  "dependencies": {
+    "sharp": "^0.34.5"
   }
 }

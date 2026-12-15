@@ -125,7 +125,7 @@ function applyCors(req, res) {
 
   if (origin && allowed) res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
   return allowed;
@@ -241,56 +241,88 @@ async function ghFetch(path, options = {}) {
   });
 }
 
-async function getFile(path) {
-  const res = await ghFetch(`/contents/${path}?ref=${BRANCH}`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Lecture GitHub échouée (${path}) : ${res.status}`);
-  const data = await res.json();
-  return { sha: data.sha, content: Buffer.from(data.content, 'base64').toString('utf-8') };
-}
-
-async function putFile(path, contentBase64, message, sha) {
-  const res = await ghFetch(`/contents/${path}`, {
-    method: 'PUT',
-    body: JSON.stringify({ message, content: contentBase64, sha: sha || undefined, branch: BRANCH })
-  });
+// Git Data API : manifeste et fichiers modifiés dans un seul commit atomique.
+async function gitJson(path, method = 'GET', body) {
+  const res = await ghFetch(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
   if (!res.ok) {
-    const err = await res.text().catch(() => '');
-    throw new Error(`Écriture GitHub échouée (${path}) : ${res.status} ${err}`);
+    const err = new Error('GitHub HTTP ' + res.status);
+    err.status = res.status;
+    throw err;
   }
   return res.json();
 }
 
-async function deleteFile(path, message, sha) {
-  const res = await ghFetch(`/contents/${path}`, {
-    method: 'DELETE',
-    body: JSON.stringify({ message, sha, branch: BRANCH })
-  });
-  if (!res.ok) {
-    const err = await res.text().catch(() => '');
-    throw new Error(`Suppression GitHub échouée (${path}) : ${res.status} ${err}`);
+async function branchSnapshot() {
+  const ref = await gitJson('/git/ref/heads/' + encodeURIComponent(BRANCH));
+  const head = ref.object.sha;
+  const commit = await gitJson('/git/commits/' + head);
+  const tree = await gitJson('/git/trees/' + commit.tree.sha + '?recursive=1');
+  if (tree.truncated) throw new Error('Arbre Git incomplet');
+  const files = new Map(tree.tree.filter(e => e.type === 'blob').map(e => [e.path, e]));
+  const manifest = files.get(GALLERY_JSON_PATH);
+  let items = [];
+  if (manifest) {
+    const blob = await gitJson('/git/blobs/' + manifest.sha);
+    try { items = JSON.parse(Buffer.from(blob.content, 'base64').toString('utf8')); }
+    catch { throw new Error('gallery.json est invalide'); }
+    if (!Array.isArray(items)) throw new Error('gallery.json est invalide');
+  }
+  return { head, tree: commit.tree.sha, files, items };
+}
+
+async function makeBlob(content, encoding = 'utf-8') {
+  return (await gitJson('/git/blobs', 'POST', { content, encoding })).sha;
+}
+
+async function commitGalleryChange(transform, message) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const snapshot = await branchSnapshot();
+    const change = await transform(snapshot);
+    if (!change.entries) return { ...change, items: snapshot.items };
+    const manifestSha = await makeBlob(JSON.stringify(change.items, null, 2));
+    const tree = await gitJson('/git/trees', 'POST', {
+      base_tree: snapshot.tree,
+      tree: [...change.entries, { path: GALLERY_JSON_PATH, mode: '100644', type: 'blob', sha: manifestSha }]
+    });
+    const commit = await gitJson('/git/commits', 'POST', {
+      message, tree: tree.sha, parents: [snapshot.head]
+    });
+    try {
+      await gitJson('/git/refs/heads/' + encodeURIComponent(BRANCH), 'PATCH', { sha: commit.sha, force: false });
+      return change;
+    } catch (err) {
+      if (![409, 422].includes(err.status)) throw err;
+      const latest = await gitJson('/git/ref/heads/' + encodeURIComponent(BRANCH));
+      if (latest.object.sha === snapshot.head) throw err;
+      if (attempt === 3) throw new Error('La galerie a été modifiée simultanément. Réessayez.');
+      await sleep(100 * (attempt + 1));
+    }
   }
 }
 
-async function loadGallery() {
-  const file = await getFile(GALLERY_JSON_PATH);
-  if (!file) return { sha: null, items: [] };
-
-  let items;
+async function serveThumbnail(req, res) {
+  const thumb = req.query?.thumb ?? new URL(req.url, 'http://localhost').searchParams.get('thumb');
+  if (typeof thumb !== 'string' || !/^\d+\.(?:jpg|jpeg|png|webp|gif)$/i.test(thumb)) {
+    res.status(400).json({ ok: false, error: 'Miniature invalide' });
+    return;
+  }
   try {
-    items = JSON.parse(file.content);
-  } catch {
-    throw new Error('gallery.json est invalide : aucune modification n\'a été effectuée');
+    const source = await ghFetch('/contents/' + GALLERY_IMAGES_DIR + '/' + encodeURIComponent(thumb) +
+      '?ref=' + encodeURIComponent(BRANCH), { headers: { Accept: 'application/vnd.github.raw+json' } });
+    if (!source.ok) { res.status(source.status === 404 ? 404 : 502).end(); return; }
+    const input = Buffer.from(await source.arrayBuffer());
+    if (!input.length || input.length > MAX_IMAGE_BYTES) { res.status(413).end(); return; }
+    const sharp = require('sharp');
+    const output = await sharp(input, { limitInputPixels: 40000000 }).rotate()
+      .resize({ width: 480, height: 480, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 72 }).toBuffer();
+    res.setHeader('Content-Type', 'image/webp');
+    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
+    res.status(200).send(output);
+  } catch (err) {
+    console.error('Miniature indisponible :', err.message);
+    res.status(502).end();
   }
-  if (!Array.isArray(items)) {
-    throw new Error('gallery.json est invalide : le contenu doit être une liste');
-  }
-  return { sha: file.sha, items };
-}
-
-async function saveGallery(items, sha, message) {
-  const contentBase64 = Buffer.from(JSON.stringify(items, null, 2)).toString('base64');
-  return putFile(GALLERY_JSON_PATH, contentBase64, message, sha);
 }
 
 module.exports = async function handler(req, res) {
@@ -302,6 +334,7 @@ module.exports = async function handler(req, res) {
     return;
   }
   if (!corsAllowed) { res.status(403).json({ ok: false, error: 'Origine non autorisée' }); return; }
+  if (req.method === 'GET') { await serveThumbnail(req, res); return; }
   if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'Méthode non autorisée' }); return; }
 
   let body = req.body;
@@ -342,99 +375,70 @@ module.exports = async function handler(req, res) {
       const title = normalizeTitle(body.title);
       const category = body.category;
       if (!title || !isValidCategory(category)) {
-        res.status(400).json({ ok: false, error: 'Titre ou catégorie invalide' });
-        return;
+        res.status(400).json({ ok: false, error: 'Titre ou catégorie invalide' }); return;
       }
-
       const parsedImage = parseImageDataUrl(body.image);
       if (parsedImage.error) {
-        res.status(400).json({ ok: false, error: parsedImage.error });
-        return;
+        res.status(400).json({ ok: false, error: parsedImage.error }); return;
       }
-
-      // Lire et valider le manifeste AVANT d'écrire l'image : si gallery.json est
-      // corrompu, on stoppe sans écraser le manifeste ni créer de fichier orphelin.
-      const { sha, items } = await loadGallery();
-
-      const id = Date.now();
-      const filename = `${id}.${parsedImage.ext}`;
-      const imagePath = `${GALLERY_IMAGES_DIR}/${filename}`;
-      await putFile(imagePath, parsedImage.base64Data, `Ajout photo galerie : ${title}`);
-
-      const url = `/${imagePath}`;
-      const newPhoto = { id, url, title, category };
-      items.unshift(newPhoto);
-      await saveGallery(items, sha, `Ajout photo galerie : ${title}`);
-
-      res.status(200).json({ ok: true, photo: newPhoto });
-      return;
-    }
-
-    if (action === 'delete') {
-      const { id } = body;
-      if (!isValidId(id)) { res.status(400).json({ ok: false, error: 'Identifiant invalide' }); return; }
-
-      const { sha, items } = await loadGallery();
-      const photo = items.find(p => p.id === id);
-      const remaining = items.filter(p => p.id !== id);
-      await saveGallery(remaining, sha, `Suppression photo galerie #${id}`);
-
-      if (photo && photo.url) {
-        const path = galleryImagePathFromUrl(photo.url);
-        if (path && path.startsWith(`${GALLERY_IMAGES_DIR}/`)) {
-          const file = await getFile(path);
-          if (file) await deleteFile(path, `Suppression fichier photo #${id}`, file.sha);
+      const uploadKey = typeof body.uploadKey === 'string' && /^[a-zA-Z0-9-]{8,100}$/.test(body.uploadKey) ? body.uploadKey : null;
+      let imageSha;
+      const change = await commitGalleryChange(async snapshot => {
+        if (uploadKey) {
+          const existing = snapshot.items.find(p => p.uploadKey === uploadKey);
+          if (existing) return { photo: existing };
         }
-      }
-      res.status(200).json({ ok: true });
-      return;
+        let id, imagePath;
+        do {
+          id = Date.now() * 1000 + crypto.randomInt(1000);
+          imagePath = GALLERY_IMAGES_DIR + '/' + id + '.' + parsedImage.ext;
+        } while (snapshot.items.some(p => p.id === id) || snapshot.files.has(imagePath));
+        imageSha ||= await makeBlob(parsedImage.base64Data, 'base64');
+        const photo = { id, url: '/' + imagePath, title, category, ...(uploadKey ? { uploadKey } : {}) };
+        return { photo, items: [photo, ...snapshot.items],
+          entries: [{ path: imagePath, mode: '100644', type: 'blob', sha: imageSha }] };
+      }, 'Ajout photo galerie : ' + title);
+      res.status(200).json({ ok: true, photo: change.photo, items: change.items }); return;
     }
 
-    if (action === 'rename') {
-      const { id } = body;
-      const title = normalizeTitle(body.title);
-      if (!isValidId(id) || !title) { res.status(400).json({ ok: false, error: 'Identifiant ou titre invalide' }); return; }
-
-      const { sha, items } = await loadGallery();
-      const photo = items.find(p => p.id === id);
-      if (!photo) { res.status(404).json({ ok: false, error: 'Photo introuvable' }); return; }
-      photo.title = title;
-      await saveGallery(items, sha, `Renommage photo #${id}`);
-      res.status(200).json({ ok: true });
-      return;
-    }
-
-    if (action === 'recategorize') {
-      const { id, category } = body;
-      if (!isValidId(id) || !isValidCategory(category)) {
-        res.status(400).json({ ok: false, error: 'Identifiant ou catégorie invalide' });
-        return;
+    if (action === 'delete' || action === 'rename' || action === 'recategorize') {
+      const id = body.id;
+      const title = action === 'rename' ? normalizeTitle(body.title) : null;
+      if (!isValidId(id) || (action === 'rename' && !title) ||
+          (action === 'recategorize' && !isValidCategory(body.category))) {
+        res.status(400).json({ ok: false, error: 'Identifiant ou valeur invalide' }); return;
       }
-
-      const { sha, items } = await loadGallery();
-      const photo = items.find(p => p.id === id);
-      if (!photo) { res.status(404).json({ ok: false, error: 'Photo introuvable' }); return; }
-      photo.category = category;
-      await saveGallery(items, sha, `Recatégorisation photo #${id}`);
-      res.status(200).json({ ok: true });
-      return;
+      const change = await commitGalleryChange(snapshot => {
+        const photo = snapshot.items.find(p => p.id === id);
+        if (!photo) return { missing: action !== 'delete' };
+        if (action === 'delete') {
+          const path = galleryImagePathFromUrl(photo.url);
+          const items = snapshot.items.filter(p => p.id !== id);
+          const entries = path && snapshot.files.has(path) && !items.some(p => galleryImagePathFromUrl(p.url) === path)
+            ? [{ path, mode: '100644', type: 'blob', sha: null }] : [];
+          return { items, entries };
+        }
+        const items = snapshot.items.map(p => p.id !== id ? p :
+          { ...p, ...(action === 'rename' ? { title } : { category: body.category }) });
+        return { items, entries: [] };
+      }, 'Galerie : ' + action + ' #' + id);
+      if (change.missing) { res.status(404).json({ ok: false, error: 'Photo introuvable' }); return; }
+      res.status(200).json({ ok: true, items: change.items }); return;
     }
 
     if (action === 'reorder') {
       const { order } = body;
-      const validOrder = Array.isArray(order) &&
-        order.length <= MAX_REORDER_ITEMS &&
-        order.every(isValidId) &&
-        new Set(order).size === order.length;
+      const validOrder = Array.isArray(order) && order.length <= MAX_REORDER_ITEMS &&
+        order.every(isValidId) && new Set(order).size === order.length;
       if (!validOrder) { res.status(400).json({ ok: false, error: 'Ordre invalide' }); return; }
-
-      const { sha, items } = await loadGallery();
-      const byId = new Map(items.map(p => [p.id, p]));
-      const reordered = order.map(id => byId.get(id)).filter(Boolean);
-      items.forEach(p => { if (!order.includes(p.id)) reordered.push(p); });
-      await saveGallery(reordered, sha, 'Réordonnancement galerie');
-      res.status(200).json({ ok: true });
-      return;
+      const change = await commitGalleryChange(snapshot => {
+        const byId = new Map(snapshot.items.map(p => [p.id, p]));
+        const requested = new Set(order);
+        const items = order.map(id => byId.get(id)).filter(Boolean);
+        snapshot.items.forEach(p => { if (!requested.has(p.id)) items.push(p); });
+        return { items, entries: [] };
+      }, 'Réordonnancement galerie');
+      res.status(200).json({ ok: true, items: change.items }); return;
     }
 
     res.status(400).json({ ok: false, error: 'Action inconnue' });
