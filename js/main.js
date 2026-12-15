@@ -148,8 +148,14 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
 
         // === DATE UTILITIES ===
         function formatDate(dateStr) {
-            const [day, month, explicitYear] = String(dateStr).split('/').map(Number);
-            if (explicitYear) return new Date(explicitYear, month - 1, day);
+            const match = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(String(dateStr).trim());
+            if (!match) return new Date(NaN);
+            const day = Number(match[1]), month = Number(match[2]), explicitYear = Number(match[3]);
+            const validDate = year => {
+                const date = new Date(year, month - 1, day);
+                return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : new Date(NaN);
+            };
+            if (explicitYear) return validDate(explicitYear);
 
             const today = new Date();
             const currentMonth = today.getMonth();
@@ -162,7 +168,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 if (month - 1 >= 8) dateYear = currentYear - 1;
             }
 
-            return new Date(dateYear, month - 1, day);
+            return validDate(dateYear);
         }
 
         function isDatePassed(dateStr) {
@@ -1411,7 +1417,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 }
             });
 
-            const observer = new IntersectionObserver((entries) => {
+            const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {
                 entries.forEach((entry) => {
                     if (entry.isIntersecting) {
                         const el = entry.target;
@@ -1430,7 +1436,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                         });
                     }
                 });
-            }, { threshold: 0.05 });
+            }, { threshold: 0.05 }) : { observe(el) { el.classList.add('visible'); }, unobserve() {} };
 
             // Lancer l'observer seulement quand le site est révélé
             window._startReveal = function() {
@@ -1497,77 +1503,65 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 return window.innerWidth <= 599;
             }
 
-            function openCard(card) {
-                var content = card.querySelector('.card-content');
-                var btn = card.querySelector('.section-card-toggle');
+            const accordionMotions = new WeakMap();
+            function cancelCardMotion(content) {
+                const state = accordionMotions.get(content);
+                if (!state) return;
+                cancelAnimationFrame(state.frame);
+                clearTimeout(state.timer);
+                if (state.finish) content.removeEventListener('transitionend', state.finish);
+                accordionMotions.delete(content);
+            }
 
-                // Mesure la hauteur réelle avec padding-top visible
+            function animateCard(card, open) {
+                const content = card.querySelector('.card-content');
+                const btn = card.querySelector('.section-card-toggle');
+                const currentH = content.getBoundingClientRect().height;
+                const currentPadding = getComputedStyle(content).paddingTop;
+                cancelCardMotion(content);
+                if (!open && content.contains(document.activeElement)) btn.focus({ preventScroll:true });
+                card.classList.toggle('accordion-open', open);
+                btn.setAttribute('aria-expanded', String(open));
+                if (open) content.removeAttribute('inert');
+                else content.setAttribute('inert', '');
                 content.style.transition = 'none';
                 content.style.overflow = 'hidden';
                 content.style.maxHeight = 'none';
-                content.style.paddingTop = '18px';
-                var fullH = content.scrollHeight;
-                content.style.maxHeight = '0px';
-                content.style.paddingTop = '0px';
-
-                card.classList.add('accordion-open');
-                content.removeAttribute('inert');
-                btn.setAttribute('aria-expanded', 'true');
+                content.style.paddingTop = open ? '18px' : '0px';
+                const targetH = open ? content.scrollHeight : 0;
                 if (prefersReducedMotion()) {
-                    content.style.maxHeight = 'none';
-                    content.style.paddingTop = '18px';
-                    content.style.overflow = 'visible';
+                    content.style.maxHeight = open ? 'none' : '0px';
+                    content.style.overflow = open ? 'visible' : 'hidden';
                     return;
                 }
-
-                requestAnimationFrame(function() {
-                    requestAnimationFrame(function() {
-                        content.style.transition = 'max-height 1.45s cubic-bezier(0.22, 1, 0.36, 1), padding-top 1.1s cubic-bezier(0.22, 1, 0.36, 1)';
-                        content.style.maxHeight = fullH + 'px';
-                        content.style.paddingTop = '18px';
-
-                        content.addEventListener('transitionend', function onEnd(e) {
-                            if (e.propertyName !== 'max-height') return;
-                            content.removeEventListener('transitionend', onEnd);
-                            if (card.classList.contains('accordion-open')) {
-                                content.style.maxHeight = 'none';
-                                content.style.overflow = 'visible';
-                            }
-                        });
-                    });
-                });
-            }
-
-            function closeCard(card) {
-                var content = card.querySelector('.card-content');
-                var btn = card.querySelector('.section-card-toggle');
-
-                if (content.contains(document.activeElement)) btn.focus({ preventScroll: true });
-                content.setAttribute('inert', '');
-                if (prefersReducedMotion()) {
-                    card.classList.remove('accordion-open');
-                    btn.setAttribute('aria-expanded', 'false');
-                    content.style.maxHeight = '0px';
-                    content.style.paddingTop = '0px';
-                    content.style.overflow = 'hidden';
-                    return;
-                }
-                var currentH = content.scrollHeight;
-                content.style.overflow = 'hidden';
                 content.style.maxHeight = currentH + 'px';
-                content.style.paddingTop = '18px';
-
-                requestAnimationFrame(function() {
-                    requestAnimationFrame(function() {
-                        content.style.transition = 'max-height 0.7s cubic-bezier(0.22, 1, 0.36, 1), padding-top 0.5s cubic-bezier(0.22, 1, 0.36, 1)';
-                        content.style.maxHeight = '0px';
-                        content.style.paddingTop = '0px';
-
-                        card.classList.remove('accordion-open');
-                        btn.setAttribute('aria-expanded', 'false');
-                    });
+                content.style.paddingTop = currentPadding;
+                void content.offsetHeight;
+                const state = { frame:0, timer:0, finish:null };
+                accordionMotions.set(content,state);
+                const finish = event => {
+                    if (event && (event.target !== content || event.propertyName !== 'max-height')) return;
+                    if (accordionMotions.get(content) !== state) return;
+                    cancelCardMotion(content);
+                    content.style.transition = '';
+                    content.style.maxHeight = open ? 'none' : '0px';
+                    content.style.paddingTop = open ? '18px' : '0px';
+                    content.style.overflow = open ? 'visible' : 'hidden';
+                };
+                state.finish = finish;
+                content.addEventListener('transitionend',finish);
+                state.frame = requestAnimationFrame(() => {
+                    content.style.transition = open
+                        ? 'max-height 1.45s cubic-bezier(0.22, 1, 0.36, 1), padding-top 1.1s cubic-bezier(0.22, 1, 0.36, 1)'
+                        : 'max-height 0.7s cubic-bezier(0.22, 1, 0.36, 1), padding-top 0.5s cubic-bezier(0.22, 1, 0.36, 1)';
+                    content.style.maxHeight = targetH + 'px';
+                    content.style.paddingTop = open ? '18px' : '0px';
+                    state.timer = setTimeout(finish, open ? 1600 : 850);
                 });
             }
+
+            function openCard(card) { animateCard(card,true); }
+            function closeCard(card) { animateCard(card,false); }
 
             function initAccordion() {
                 if (!isMobile()) return;
@@ -1623,6 +1617,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                         card.classList.remove('accordion-open');
                         var content = card.querySelector('.card-content');
                         if (content) {
+                            cancelCardMotion(content);
                             content.removeAttribute('inert');
                             card.querySelector('.section-card-toggle')?.setAttribute('aria-expanded', 'false');
                             content.style.maxHeight = '';

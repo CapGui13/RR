@@ -23,7 +23,15 @@
             const timer = setTimeout(() => controller.abort(), timeout);
             try {
                 const response = await fetch(url, { ...options, signal: controller.signal });
-                return response;
+                // Le délai couvre également le corps de la réponse, pas seulement les en-têtes.
+                let data;
+                try { data = await response.json(); }
+                catch (error) {
+                    if (controller.signal.aborted) throw error;
+                    if (response.ok) throw error;
+                    data = {};
+                }
+                return { ok: response.ok, status: response.status, data };
             } finally { clearTimeout(timer); }
         }
 
@@ -50,7 +58,7 @@
                             : GALLERY_JSON_URL + '?retry=' + Date.now();
                         const res = await fetchWithTimeout(url, { cache: attempt === 0 ? 'no-cache' : 'no-store' }, 6000);
                         if (!res.ok) throw new Error('HTTP ' + res.status);
-                        galleryImages = normalizeGallery(await res.json());
+                        galleryImages = normalizeGallery(res.data);
                         galleryLoaded = true;
                         return true;
                     } catch (e) {
@@ -81,8 +89,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ...payload, ...getAdminAuthPayload() })
             }, 60000);
-            let data;
-            try { data = await res.json(); } catch { data = {}; }
+            const data = res.data || {};
             if (!res.ok || !data.ok) {
                 throw new Error(data.error || ('HTTP ' + res.status));
             }
@@ -269,7 +276,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(requestBody)
                 }, 15000);
-                const data = await res.json().catch(() => ({}));
+                const data = res.data || {};
                 if (!res.ok || !data.ok) {
                     const error = new Error(data.error || 'Connexion non confirmée');
                     error.status = res.status;
