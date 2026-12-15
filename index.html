@@ -100,12 +100,8 @@ layout: null
     </script>
     
     <!-- Optimisation performances -->
-    <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
     <link rel="dns-prefetch" href="https://formsubmit.co">
     <link rel="dns-prefetch" href="https://www.ffbridge.fr">
-    <link rel="dns-prefetch" href="https://maps.googleapis.com">
-    <link rel="dns-prefetch" href="https://maps.gstatic.com">
-    <link rel="preconnect" href="https://maps.googleapis.com">
     
     <!-- JSON-LD Schema.org -->
     <script type="application/ld+json" id="jsonld-sports-location">
@@ -263,8 +259,13 @@ layout: null
             var imgToLoad = window.innerWidth <= 1024
                 ? '/img/bg-mobile.jpg'
                 : '/img/bg-desktop.jpg';
-            img.onload = img.onerror = revealSite;
-            setTimeout(revealSite, 1200);
+            var revealTimer;
+            img.onload = img.onerror = function() {
+                clearTimeout(revealTimer);
+                revealSite();
+            };
+            // Le fond est déjà préchargé ; ne pas retenir l'interface si le réseau est lent.
+            revealTimer = setTimeout(revealSite, 700);
             img.src = imgToLoad;
         })();
     </script>
@@ -296,7 +297,7 @@ layout: null
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="white"><use href="#icon-facebook"/></svg>
                     </a>
                     <a href="https://www.bridgecomitedeprovence.com/" target="_blank" rel="noopener noreferrer" aria-label="Visiter le site du Comité de Provence">
-                        <img src="/img/logo-comite-provence.png" onerror="this.onerror=null;this.src='/img/logo-comite-provence.jpg'" alt="FFBridge — Comité Provence" width="135" height="70" loading="eager" fetchpriority="high" decoding="async">
+                        <img src="/img/logo-comite-provence.png" onerror="this.onerror=null;this.src='/img/logo-comite-provence.jpg'" alt="FFBridge — Comité Provence" width="135" height="70" loading="eager" decoding="async">
                     </a>
                 </div>
             </div>

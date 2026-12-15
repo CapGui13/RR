@@ -4106,3 +4106,13 @@
 .admin-photo-info input, .admin-photo-info select { min-height:40px; }
 @media (max-width:599px) { .contact-modal-content .form-row { grid-template-columns:1fr; gap:0; } }
 @media (max-width:360px) { .atelier-program-line { grid-template-columns:minmax(0,1fr); } .atelier-next-label { grid-column:auto; } .contact-modal-content { padding:1rem; } .contact-modal-content h2 { padding-inline:1.75rem; font-size:1.4rem; } }
+
+
+/* === LOT C : PERFORMANCE === */
+/* Sur les petites surfaces, le flou temps réel est coûteux pendant les transitions. */
+@media (max-width: 1024px) {
+    .lightbox-close, .lightbox-prev, .lightbox-next, .lightbox-counter, .lightbox-retry, .event-poster-close {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}

@@ -378,15 +378,8 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
             mapIframe.removeAttribute('data-src');
         }
 
-        // Précharge Google Maps peu après l'arrivée sur le site afin que « Nous trouver »
-        // s'ouvre rapidement. Le clic reste un fallback si l'utilisateur ouvre la modale avant.
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', function() {
-                setTimeout(loadLocationMap, 1200);
-            }, { once: true });
-        } else {
-            setTimeout(loadLocationMap, 1200);
-        }
+        // Google Maps est chargé uniquement à l'ouverture de « Nous trouver ».
+        // Ne pas contacter le service tiers pour les visiteurs qui ne consultent pas la carte.
 
         function toggleOverlay(id) {
             const overlay = document.getElementById(id);
@@ -837,6 +830,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                         </div>${visual}
                     </div>`;
                 }).join('');
+                releaseThumbnailObservers(actContainer);
                 if (hasUpcomingNews) {
                     setNewsSectionLabel('Actualités');
                     actContainer.innerHTML = newsHtml;
@@ -852,6 +846,9 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 }
 
                 renderNewsPhotoPreview();
+                if (!hasUpcomingNews && !galleryLoaded) {
+                    loadGalleryPublic().then(() => initGallery());
+                }
                 // Affiches des événements : ouverture en surimpression sur la page, sans nouvel onglet.
                 if (actContainer.dataset.posterBound) return;
                 actContainer.dataset.posterBound = '1';
@@ -1269,7 +1266,6 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
 
         document.addEventListener('DOMContentLoaded', async () => {
             renderFromConfig();
-            loadGalleryPublic().then(() => initGallery());
             startNewsDateRefresh();
 
             initUploadListeners();
@@ -1336,29 +1332,33 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
             const navCard = document.querySelector('.nav-card-container');
 
             let _parallaxRAF = null;
+            let pendingParallaxY = 0;
+            let lastParallaxY = null;
             function updateParallax(forceScrollY) {
                 const isMobile = window.innerWidth <= 599;
                 const isTablet = window.innerWidth >= 600 && window.innerWidth <= 1024;
                 if (prefersReducedMotion() || isMobile || isTablet) {
-                    if (logoSection) {
+                    if (_parallaxRAF !== null) cancelAnimationFrame(_parallaxRAF);
+                    _parallaxRAF = null;
+                    if (logoSection && lastParallaxY !== null) {
                         logoSection.style.transform = '';
                         logoSection.style.opacity = '';
                     }
+                    lastParallaxY = null;
                     return;
                 }
                 // ⚠️ Guard anti-saut header : position:fixed déclenche un faux scroll à 0.
                 // Sans ce return, le logo saute vers le haut à chaque ouverture de modale.
                 if (_scrollLocked) return;
-                const scrollY = (typeof forceScrollY === 'number') ? forceScrollY : window.scrollY;
-                if (_parallaxRAF) return; // déjà planifié ce cycle
+                pendingParallaxY = Math.min(220, Math.max(0, typeof forceScrollY === 'number' ? forceScrollY : window.scrollY));
+                if (_parallaxRAF !== null || pendingParallaxY === lastParallaxY) return;
                 _parallaxRAF = requestAnimationFrame(function() {
                     _parallaxRAF = null;
-                    if (logoSection) {
-                        logoSection.style.transform = `translateY(${scrollY * 0.25}px)`;
-                        if (window.innerWidth > 1024) {
-                            logoSection.style.opacity = Math.max(0, 1 - scrollY / 220);
-                        }
-                    }
+                    if (_scrollLocked || window.innerWidth <= 1024 || prefersReducedMotion()) return;
+                    if (!logoSection || pendingParallaxY === lastParallaxY) return;
+                    lastParallaxY = pendingParallaxY;
+                    logoSection.style.transform = `translateY(${lastParallaxY * 0.25}px)`;
+                    logoSection.style.opacity = Math.max(0, 1 - lastParallaxY / 220);
                 });
             }
 
@@ -1476,7 +1476,9 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
 
                     revealEls.forEach(el => observer.observe(el));
                 };
-                setTimeout(triggerAll, 400);
+                // Les cartes mobiles sont déjà stables dans le flux : pas de délai artificiel.
+                if (isSmallScreen || prefersReducedMotion()) triggerAll();
+                else setTimeout(triggerAll, 250);
 
             };
 

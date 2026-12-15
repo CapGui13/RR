@@ -43,7 +43,12 @@
             galleryLoadPromise = (async () => {
                 for (let attempt = 0; attempt < 2; attempt++) {
                     try {
-                        const res = await fetchWithTimeout(GALLERY_JSON_URL + '?t=' + Date.now(), { cache: 'no-store' }, 6000);
+                        // Une URL stable par version permet la revalidation HTTP (304).
+                        // Une nouvelle tentative contourne entièrement le cache si nécessaire.
+                        const url = attempt === 0
+                            ? GALLERY_JSON_URL + '?v=' + encodeURIComponent(window.RR_BUILD || '0')
+                            : GALLERY_JSON_URL + '?retry=' + Date.now();
+                        const res = await fetchWithTimeout(url, { cache: attempt === 0 ? 'no-cache' : 'no-store' }, 6000);
                         if (!res.ok) throw new Error('HTTP ' + res.status);
                         galleryImages = normalizeGallery(await res.json());
                         galleryLoaded = true;
@@ -59,7 +64,9 @@
         }
 
         window.addEventListener('online', async () => {
-            if (!galleryLoaded && await loadGalleryPublic()) initGallery();
+            if (!galleryLoaded && (document.getElementById('newsPhotoPreview') ||
+                document.getElementById('galleryDropdown')?.classList.contains('active')) &&
+                await loadGalleryPublic()) initGallery();
         });
 
         // Appel générique à l'API galerie (toute écriture passe par le serveur)
@@ -509,6 +516,7 @@
         function updateAdminPhotosList() {
             const list = document.getElementById('adminPhotosList');
             if (!list) return;
+            releaseThumbnailObservers(list);
             list.innerHTML = '';
 
             if (galleryImages.length === 0) {
@@ -726,7 +734,43 @@
             return thumbnailSupportPromise;
         }
 
+        // Ne lancer le test de l'API miniature qu'au moment où une photo approche
+        // réellement de l'écran (y compris les galeries dans un accordéon fermé).
+        const pendingThumbnailSources = new WeakMap();
+        let thumbnailObserver = null;
         function setThumbnailSource(img, photo) {
+            if (typeof IntersectionObserver !== 'function') {
+                applyThumbnailSource(img, photo);
+                return;
+            }
+            if (!thumbnailObserver) {
+                thumbnailObserver = new IntersectionObserver(entries => {
+                    entries.forEach(entry => {
+                        const image = entry.target;
+                        if (!entry.isIntersecting) {
+                            if (!image.isConnected) thumbnailObserver.unobserve(image);
+                            return;
+                        }
+                        thumbnailObserver.unobserve(image);
+                        const pending = pendingThumbnailSources.get(image);
+                        pendingThumbnailSources.delete(image);
+                        if (pending && image.isConnected) applyThumbnailSource(image, pending);
+                    });
+                }, { rootMargin: '250px' });
+            }
+            pendingThumbnailSources.set(img, photo);
+            thumbnailObserver.observe(img);
+        }
+
+        function releaseThumbnailObservers(container) {
+            if (!thumbnailObserver || !container) return;
+            container.querySelectorAll('img').forEach(img => {
+                thumbnailObserver.unobserve(img);
+                pendingThumbnailSources.delete(img);
+            });
+        }
+
+        function applyThumbnailSource(img, photo) {
             let fallback = false;
             img.onerror = () => {
                 if (!fallback && img.getAttribute('src') !== photo.url) {
@@ -745,7 +789,7 @@
                 img.src = url;
             } else {
                 checkThumbnailSupport(photo).then(supported => {
-                    img.src = supported ? url : photo.url;
+                    if (img.isConnected) img.src = supported ? url : photo.url;
                 });
             }
         }
@@ -794,6 +838,7 @@
             if (signature === newsPhotoSignature && grid === newsPhotoRenderedGrid) return;
             newsPhotoSignature = signature;
             newsPhotoRenderedGrid = grid;
+            releaseThumbnailObservers(grid);
             grid.replaceChildren();
             photos.forEach((photo, index) => {
                 const button = document.createElement('button');
@@ -826,6 +871,7 @@
             const signature = JSON.stringify([galleryLoaded, filteredImages.map(p => [p.id,p.url,p.title,p.category])]);
             if (signature === fullGallerySignature) return;
             fullGallerySignature = signature;
+            releaseThumbnailObservers(grid);
             grid.replaceChildren();
             if (!filteredImages.length) {
                 const p = document.createElement('p');
