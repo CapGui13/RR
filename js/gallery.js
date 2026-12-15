@@ -9,6 +9,8 @@
 
         // === GALLERY DATA ===
         let galleryImages = [];
+        let galleryLoaded = false;
+        let galleryLoadPromise = null;
         // Auth admin : le mot de passe n'est gardé qu'en mémoire pour la session courante.
         // Si l'utilisateur choisit « Mémoriser », seul un jeton signé sans expiration automatique est persisté.
         const ADMIN_SESSION_STORAGE_KEY = 'rrGalleryAdminSessionToken';
@@ -16,16 +18,49 @@
         let adminSessionToken = null;
 
         // Charger la galerie publique depuis le manifeste local du site
-        async function loadGalleryPublic() {
+        async function fetchWithTimeout(url, options = {}, timeout = 15000) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeout);
             try {
-                const res = await fetch(GALLERY_JSON_URL + '?t=' + Date.now(), { cache: 'no-store' });
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                galleryImages = await res.json();
-            } catch (e) {
-                console.error('Erreur chargement galerie :', e);
-                galleryImages = [];
-            }
+                const response = await fetch(url, { ...options, signal: controller.signal });
+                return response;
+            } finally { clearTimeout(timer); }
         }
+
+        function normalizeGallery(items) {
+            if (!Array.isArray(items)) throw new Error('Galerie invalide');
+            const ids = new Set(), urls = new Set();
+            return items.filter(p => {
+                if (!p || !Number.isSafeInteger(p.id) || typeof p.url !== 'string' ||
+                    !p.url || typeof p.title !== 'string' || ids.has(p.id) || urls.has(p.url)) return false;
+                ids.add(p.id); urls.add(p.url);
+                return true;
+            });
+        }
+
+        async function loadGalleryPublic() {
+            if (galleryLoadPromise) return galleryLoadPromise;
+            galleryLoadPromise = (async () => {
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    try {
+                        const res = await fetchWithTimeout(GALLERY_JSON_URL + '?t=' + Date.now(), { cache: 'no-store' }, 6000);
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        galleryImages = normalizeGallery(await res.json());
+                        galleryLoaded = true;
+                        return true;
+                    } catch (e) {
+                        if (attempt === 1) console.error('Erreur chargement galerie :', e);
+                    }
+                }
+                return false;
+            })();
+            try { return await galleryLoadPromise; }
+            finally { galleryLoadPromise = null; }
+        }
+
+        window.addEventListener('online', async () => {
+            if (!galleryLoaded && await loadGalleryPublic()) initGallery();
+        });
 
         // Appel générique à l'API galerie (toute écriture passe par le serveur)
         function getAdminAuthPayload() {
@@ -34,11 +69,11 @@
         }
 
         async function galleryApiCall(payload) {
-            const res = await fetch(GALLERY_API_URL, {
+            const res = await fetchWithTimeout(GALLERY_API_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ...payload, ...getAdminAuthPayload() })
-            });
+            }, 60000);
             let data;
             try { data = await res.json(); } catch { data = {}; }
             if (!res.ok || !data.ok) {
@@ -49,6 +84,10 @@
 
         let currentLightboxIndex = 0;
         let filteredImages = [];
+        let activeGalleryCategory = 'all';
+        let fullGallerySignature = null;
+        let adminMutationPending = false;
+        const uploadKeys = new WeakMap();
         let currentUploadFiles = [];
         let uploadPreviewUrls = [];
         let isPublishingPhotos = false;
@@ -106,7 +145,7 @@
         }
 
         function logoutAdmin() {
-            if (isPublishingPhotos) return;
+            if (isPublishingPhotos || adminMutationPending) return;
             resetAdminUiToLogin();
             showSuccessMessage('✓ Déconnexion réussie.');
         }
@@ -293,7 +332,11 @@
             uploadZone = document.getElementById('uploadZone');
             fileInput = document.getElementById('fileInput');
             if (!uploadZone || !fileInput) return;
-            uploadZone.addEventListener('click', () => fileInput.click());
+            if (uploadZone.dataset.uploadBound) return;
+            uploadZone.dataset.uploadBound = '1';
+            uploadZone.addEventListener('click', e => {
+                if (e.target !== fileInput && !isPublishingPhotos) fileInput.click();
+            });
             uploadZone.addEventListener('dragover', (e) => {
                 e.preventDefault();
                 uploadZone.classList.add('dragover');
@@ -379,7 +422,7 @@
         }
 
         async function publishPhoto() {
-            if (isPublishingPhotos || !currentUploadFiles.length) return;
+            if (isPublishingPhotos || adminMutationPending || !currentUploadFiles.length) return;
             const title = document.getElementById('photoTitle').value.trim();
             const category = document.getElementById('photoCategory').value;
             if (!category || (currentUploadFiles.length === 1 && !title)) {
@@ -402,13 +445,15 @@
                     try {
                         const image = await readPhotoDataUrl(file);
                         // Envoi séquentiel : chaque requête relit et met à jour le manifeste.
+                        if (!uploadKeys.has(file)) uploadKeys.set(file, crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
                         const { photo } = await galleryApiCall({
                             action: 'upload',
                             image,
+                            uploadKey: uploadKeys.get(file),
                             title: title || defaultPhotoTitle(file),
                             category
                         });
-                        galleryImages.unshift(photo);
+                        if (!galleryImages.some(p => p.id === photo.id)) galleryImages.unshift(photo);
                         published++;
                     } catch (err) {
                         console.error('Erreur publication photo :', err);
@@ -430,7 +475,7 @@
                 }
             }
             if (published) {
-                filterGallery('all', document.querySelector('.filter-btn.active') || null);
+                initGallery();
                 updateAdminPhotosList();
                 showSuccessMessage(published === 1 ? '✓ Photo publiée avec succès !' :
                     '✓ ' + published + ' photos publiées avec succès !');
@@ -453,6 +498,7 @@
 
         function updateAdminPhotosList() {
             const list = document.getElementById('adminPhotosList');
+            if (!list) return;
             list.innerHTML = '';
 
             if (galleryImages.length === 0) {
@@ -474,9 +520,9 @@
 
                 card.innerHTML =
                     '<div style="text-align:center;font-size:20px;color:#aaa;padding:4px 0;cursor:grab;user-select:none;" title="Glisser pour réordonner">⠿</div>' +
-                    '<img src="' + photo.url + '" alt="' + escapeHtml(photo.title) + '">' +
+                    '<img alt="' + escapeHtml(photo.title) + '" loading="lazy" decoding="async">' +
                     '<div class="admin-photo-info">' +
-                    '<input type="text" value="' + escapeHtml(photo.title) + '" data-id="' + photo.id + '" ' +
+                    '<input type="text" maxlength="120" value="' + escapeHtml(photo.title) + '" data-id="' + photo.id + '" ' +
                     'style="width:100%;padding:4px 6px;border:1px solid #555;border-radius:4px;background:#2a2a2a;color:#fff;font-size:13px;margin-bottom:4px;user-select:text;-webkit-user-select:text;" ' +
                     'title="Cliquer pour modifier le nom">' +
                     '<select data-id="' + photo.id + '" ' +
@@ -486,6 +532,7 @@
                     '<button class="admin-photo-delete" data-id="' + photo.id + '">\u{1F5D1}\uFE0F Supprimer</button>' +
                     '</div>';
 
+                setThumbnailSource(card.querySelector('img'), photo);
                 // Rename on input blur + fix text selection (disable drag while editing)
                 const titleInput = card.querySelector('input[type=text]');
                 titleInput.addEventListener('change', function() {
@@ -505,7 +552,8 @@
 
                 // Drag & drop pour réordonner
                 card.addEventListener('dragstart', (e) => {
-                    e.dataTransfer.setData('text/plain', String(photo.id));
+                    if (adminMutationPending || isPublishingPhotos) { e.preventDefault(); return; }
+                    e.dataTransfer.setData('application/x-rr-gallery-id', String(photo.id));
                     setTimeout(() => { card.style.opacity = '0.4'; }, 0);
                 });
                 card.addEventListener('dragend', () => { card.style.opacity = '1'; });
@@ -517,64 +565,72 @@
                 card.addEventListener('drop', (e) => {
                     e.preventDefault();
                     card.style.outline = '';
-                    const draggedId = parseInt(e.dataTransfer.getData('text/plain'));
-                    const targetId = photo.id;
-                    if (draggedId === targetId) return;
-                    const previousOrder = galleryImages.map(p => p.id);
-                    const draggedIndex = galleryImages.findIndex(p => p.id === draggedId);
-                    const targetIndex = galleryImages.findIndex(p => p.id === targetId);
-                    const moved = galleryImages.splice(draggedIndex, 1)[0];
-                    galleryImages.splice(targetIndex, 0, moved);
-                    updateAdminPhotosList();
-                    initGallery();
-                    galleryApiCall({ action: 'reorder', order: galleryImages.map(p => p.id) })
-                        .then(() => showSuccessMessage('\u2713 Ordre mis \u00e0 jour'))
-                        .catch(err => {
-                            console.error('Erreur réordonnancement galerie :', err);
-                            alert('❌ Échec de la mise à jour de l\'ordre : ' + err.message);
-                            // rollback à l'ordre précédent
-                            galleryImages.sort((a, b) => previousOrder.indexOf(a.id) - previousOrder.indexOf(b.id));
-                            updateAdminPhotosList();
-                            initGallery();
-                        });
+                    const raw = e.dataTransfer.getData('application/x-rr-gallery-id');
+                    const draggedId = Number(raw);
+                    if (!raw || !Number.isSafeInteger(draggedId) || draggedId === photo.id ||
+                        adminMutationPending || isPublishingPhotos) return;
+                    const order = movePhotoOrder(galleryImages, draggedId, photo.id);
+                    if (!order) return;
+                    mutateAdminGallery({ action: 'reorder', order }, 'Ordre mis à jour');
                 });
 
                 list.appendChild(card);
             });
         }
 
-        async function renamePhoto(id, newTitle) {
-            const photo = galleryImages.find(p => p.id === id);
-            if (!photo) return;
-            const previousTitle = photo.title;
-            photo.title = newTitle; // mise à jour optimiste
+        function movePhotoOrder(photos, sourceId, targetId) {
+            const ids = photos.map(p => p.id);
+            const from = ids.indexOf(sourceId), to = ids.indexOf(targetId);
+            if (from < 0 || to < 0 || from === to) return null;
+            ids.splice(to, 0, ids.splice(from, 1)[0]);
+            return ids;
+        }
+
+        async function mutateAdminGallery(payload, success) {
+            if (adminMutationPending || isPublishingPhotos) return;
+            adminMutationPending = true;
+            const list = document.getElementById('adminPhotosList');
+            const controls = list ? [...list.querySelectorAll('input, select, button')] : [];
+            controls.forEach(el => { el.disabled = true; });
             try {
-                await galleryApiCall({ action: 'rename', id, title: newTitle });
-                initGallery();
-                showSuccessMessage('\u2713 Nom mis \u00e0 jour');
+                const response = await galleryApiCall(payload);
+                if (Array.isArray(response.items)) {
+                    galleryImages = normalizeGallery(response.items);
+                } else {
+                    // Compatibilité avec l'API précédente pendant le déploiement.
+                    const p = galleryImages.find(p => p.id === payload.id);
+                    if (payload.action === 'rename' && p) p.title = payload.title;
+                    if (payload.action === 'recategorize' && p) p.category = payload.category;
+                    if (payload.action === 'delete') galleryImages = galleryImages.filter(p => p.id !== payload.id);
+                    if (payload.action === 'reorder') {
+                        const ranks = new Map(payload.order.map((id,i) => [id,i]));
+                        galleryImages.sort((a,b) => (ranks.get(a.id) ?? Infinity) - (ranks.get(b.id) ?? Infinity));
+                    }
+                }
+                showSuccessMessage('✓ ' + success);
             } catch (err) {
-                photo.title = previousTitle; // rollback si l'écriture échoue
-                console.error('Erreur renommage photo :', err);
-                alert('❌ Échec de la mise à jour du nom : ' + err.message);
+                console.error('Erreur modification galerie :', err);
+                alert('❌ Échec de la modification : ' + err.message);
+            } finally {
+                adminMutationPending = false;
+                controls.forEach(el => { el.disabled = false; });
                 updateAdminPhotosList();
+                initGallery();
             }
         }
 
-        async function recategorizePhoto(id, newCategory) {
-            const photo = galleryImages.find(p => p.id === id);
-            if (!photo) return;
-            const previousCategory = photo.category;
-            photo.category = newCategory; // mise à jour optimiste
-            try {
-                await galleryApiCall({ action: 'recategorize', id, category: newCategory });
-                initGallery();
-                showSuccessMessage('\u2713 Cat\u00e9gorie mise \u00e0 jour');
-            } catch (err) {
-                photo.category = previousCategory; // rollback si l'écriture échoue
-                console.error('Erreur recatégorisation photo :', err);
-                alert('❌ Échec de la mise à jour de la catégorie : ' + err.message);
+        function renamePhoto(id, newTitle) {
+            const title = newTitle.trim();
+            if (!title || title.length > 120 || /[\u0000-\u001f\u007f]/.test(title)) {
+                alert('Titre invalide (1 à 120 caractères).');
                 updateAdminPhotosList();
+                return;
             }
+            return mutateAdminGallery({ action: 'rename', id, title }, 'Nom mis à jour');
+        }
+
+        function recategorizePhoto(id, category) {
+            return mutateAdminGallery({ action: 'recategorize', id, category }, 'Catégorie mise à jour');
         }
 
         function escapeHtml(str) {
@@ -591,29 +647,36 @@
             return names[category] || category;
         }
 
-        async function deletePhoto(id) {
+        function deletePhoto(id) {
+            if (adminMutationPending || isPublishingPhotos || !galleryImages.some(p => p.id === id)) return;
             if (!confirm('Êtes-vous sûr de vouloir supprimer cette photo ?')) return;
+            return mutateAdminGallery({ action: 'delete', id }, 'Photo supprimée');
+        }
 
-            const removed = galleryImages.find(photo => photo.id === id);
-            const removedIndex = galleryImages.findIndex(photo => photo.id === id);
-            galleryImages = galleryImages.filter(photo => photo.id !== id); // optimiste
-            updateAdminPhotosList();
-            initGallery();
-            try {
-                await galleryApiCall({ action: 'delete', id });
-                showSuccessMessage('✓ Photo supprimée');
-            } catch (err) {
-                if (removed) galleryImages.splice(removedIndex, 0, removed); // rollback
-                console.error('Erreur suppression photo :', err);
-                alert('❌ Échec de la suppression : ' + err.message);
-                updateAdminPhotosList();
-                initGallery();
-            }
+        function thumbnailUrl(photo) {
+            const match = /^\/gallery\/images\/(\d+\.(?:jpg|jpeg|png|webp|gif))$/i.exec(photo.url);
+            return match ? GALLERY_API_URL + '?thumb=' + encodeURIComponent(match[1]) : photo.url;
+        }
+
+        function setThumbnailSource(img, photo) {
+            let fallback = false;
+            img.onerror = () => {
+                if (!fallback && img.getAttribute('src') !== photo.url) {
+                    fallback = true;
+                    img.src = photo.url;
+                } else {
+                    img.onerror = null;
+                    img.classList.add('gallery-image-unavailable');
+                    img.alt = 'Photo indisponible : ' + photo.title;
+                }
+            };
+            img.src = thumbnailUrl(photo);
         }
 
         // === APERÇU ALÉATOIRE DE LA GALERIE DANS LES ACTUALITÉS ===
         let newsPhotoSelection = [];
         let newsPhotoSignature = null;
+        let newsPhotoRenderedGrid = null;
         function selectNewsPhotos(photos, previous = [], random = Math.random) {
             const unique = [...new Map(photos.filter(p => p && p.url).map(p => [p.url, p])).values()];
             const byUrl = new Map(unique.map(p => [p.url, p]));
@@ -648,8 +711,9 @@
             if (recentTitle) recentTitle.hidden = !hasPhotos;
             if (recent && empty) recent.hidden = Boolean(photos.length);
             const signature = JSON.stringify(photos.map(p => [p.url, p.title]));
-            if (signature === newsPhotoSignature) return;
+            if (signature === newsPhotoSignature && grid === newsPhotoRenderedGrid) return;
             newsPhotoSignature = signature;
+            newsPhotoRenderedGrid = grid;
             grid.replaceChildren();
             photos.forEach((photo, index) => {
                 const button = document.createElement('button');
@@ -657,10 +721,10 @@
                 button.className = 'news-photo-thumb';
                 button.setAttribute('aria-label', 'Ouvrir la photo : ' + (photo.title || 'Bridge Club Roy René'));
                 const img = document.createElement('img');
-                img.src = photo.url;
                 img.alt = photo.title || 'Photo du club';
                 img.loading = 'lazy';
                 img.decoding = 'async';
+                setThumbnailSource(img, photo);
                 button.appendChild(img);
                 button.addEventListener('click', () => openLightbox(index, button, photos));
                 grid.appendChild(button);
@@ -674,53 +738,59 @@
         // === GALLERY INITIALIZATION ===
         function initGallery() {
             renderNewsPhotoPreview();
+            filteredImages = activeGalleryCategory === 'all' ? [...galleryImages] :
+                galleryImages.filter(img => img.category === activeGalleryCategory);
             const grid = document.getElementById('galleryGrid');
-
-            grid.innerHTML = '';
-            
+            const modal = document.getElementById('galleryDropdown');
+            if (!grid || !modal?.classList.contains('active')) return;
+            const signature = JSON.stringify([galleryLoaded, filteredImages.map(p => [p.id,p.url,p.title,p.category])]);
+            if (signature === fullGallerySignature) return;
+            fullGallerySignature = signature;
+            grid.replaceChildren();
+            if (!filteredImages.length) {
+                const p = document.createElement('p');
+                p.className = 'gallery-empty-message';
+                p.textContent = galleryLoaded ? 'Aucune photo dans cette catégorie.' : 'La galerie n’a pas pu être chargée.';
+                grid.appendChild(p);
+                if (!galleryLoaded) {
+                    const retry = document.createElement('button');
+                    retry.type = 'button'; retry.className = 'filter-btn'; retry.textContent = 'Réessayer';
+                    retry.onclick = async () => { retry.disabled = true; await loadGalleryPublic(); fullGallerySignature = null; initGallery(); };
+                    grid.appendChild(retry);
+                }
+                return;
+            }
             filteredImages.forEach((img, index) => {
                 const item = document.createElement('div');
                 item.className = 'gallery-item';
                 item.setAttribute('data-category', img.category);
                 item.setAttribute('role', 'button');
                 item.setAttribute('tabindex', '0');
-                item.setAttribute('aria-label', `Ouvrir la photo : ${img.title}`);
+                item.setAttribute('aria-label', 'Ouvrir la photo : ' + img.title);
                 item.onclick = () => openLightbox(index, item);
-                item.onkeydown = (event) => {
+                item.onkeydown = event => {
                     if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
                         openLightbox(index, item);
                     }
                 };
-                
                 item.innerHTML = `
-                    <img src="${escapeHtml(img.url)}" alt="${escapeHtml(img.title)}" loading="lazy" decoding="async">
+                    <img alt="${escapeHtml(img.title)}" loading="lazy" decoding="async">
                     <div class="gallery-item-overlay">
                         <p class="gallery-item-title">${escapeHtml(img.title)}</p>
-                    </div>
-                `;
-                
+                    </div>`;
+                setThumbnailSource(item.querySelector('img'), img);
                 grid.appendChild(item);
             });
         }
 
-        // === GALLERY FILTER ===
-        function filterGallery(category, btnElement) {
-            // Update active button
-            document.querySelectorAll('.filter-btn:not(.admin-btn)').forEach(btn => {
-                btn.classList.remove('active');
+        function filterGallery(category) {
+            activeGalleryCategory = category;
+            document.querySelectorAll('.gallery-filters [data-filter]').forEach(btn => {
+                const active = btn.getAttribute('data-filter') === category;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-pressed', String(active));
             });
-            if (btnElement) {
-                btnElement.classList.add('active');
-            }
-            
-            // Filter images
-            if (category === 'all') {
-                filteredImages = [...galleryImages];
-            } else {
-                filteredImages = galleryImages.filter(img => img.category === category);
-            }
-            
             initGallery();
         }
 
@@ -731,13 +801,15 @@
         let lightboxImages = [];
         let _lightboxAnimating = false;
         let _lightboxQueue = [];
+        let lightboxPreloads = new Map();
+        const MAX_QUEUED_NAVIGATION = 2;
         let _lightboxPhaseCleanup = null;
         let _lightboxFocusTimer = null;
         let _lightboxCloseTimer = null;
         let _lightboxTouchTimer = null;
 
         function openLightbox(index, opener, images = filteredImages) {
-            if (!images[index]) return;
+            if (!images[index] || document.getElementById('lightbox').classList.contains('active')) return;
             resetLightboxMotion();
             clearTimeout(_lightboxCloseTimer);
             clearTimeout(_lightboxFocusTimer);
@@ -777,6 +849,7 @@
             clearTimeout(_lightboxTouchTimer);
             _lightboxAnimating = false;
             _lightboxQueue = [];
+            lightboxPreloads.clear();
             _lbTouchActive = false;
             _lbHorizontalDrag = false;
             const img = document.getElementById('lightboxImg');
@@ -818,17 +891,24 @@
         }
 
         function _preloadLightboxNeighbors() {
-            if (lightboxImages.length < 2) return;
-            [-1, 1].forEach(offset => {
-                let index = currentLightboxIndex + offset;
-                if (index < 0) index = lightboxImages.length - 1;
-                if (index >= lightboxImages.length) index = 0;
-                const neighbor = lightboxImages[index];
-                if (!neighbor || !neighbor.url) return;
-                const preload = new Image();
-                preload.decoding = 'async';
-                preload.src = neighbor.url;
-            });
+            const needed = new Set();
+            if (lightboxImages.length > 1) {
+                for (const offset of [-1, 1]) {
+                    const i = (currentLightboxIndex + offset + lightboxImages.length) % lightboxImages.length;
+                    const url = lightboxImages[i]?.url;
+                    if (url) needed.add(url);
+                }
+            }
+            for (const url of lightboxPreloads.keys()) {
+                if (!needed.has(url)) lightboxPreloads.delete(url);
+            }
+            for (const url of needed) {
+                if (lightboxPreloads.has(url)) continue;
+                const image = new Image();
+                image.decoding = 'async';
+                image.src = url;
+                lightboxPreloads.set(url, image);
+            }
         }
 
         function navigateLightbox(direction, animated = true) {
@@ -836,7 +916,8 @@
             if (!lb.classList.contains('active') || lightboxImages.length < 2) return;
             direction = direction < 0 ? -1 : 1;
             if (_lightboxAnimating) {
-                // Les clics rapides ne sont pas perdus : ils sont traités dans l'ordre.
+                // Garder une réponse immédiate, sans longues files d'attente.
+                if (_lightboxQueue.length >= MAX_QUEUED_NAVIGATION) _lightboxQueue.shift();
                 _lightboxQueue.push(direction);
                 return;
             }
@@ -860,11 +941,11 @@
             imageEl.classList.remove('is-touch-dragging');
             const travel = Math.min(window.innerWidth * 0.18, 150);
             const exitX = direction > 0 ? -travel : travel;
-            imageEl.style.transition = 'transform 0.18s cubic-bezier(0.4, 0, 1, 1), opacity 0.16s ease-out';
+            imageEl.style.transition = 'transform 0.12s cubic-bezier(0.4, 0, 1, 1), opacity 0.12s ease-out';
             imageEl.style.transform = `translate3d(${exitX}px, 0, 0)`;
             imageEl.style.opacity = '0';
 
-            awaitLightboxPhase(imageEl, 220, () => {
+            awaitLightboxPhase(imageEl, 170, () => {
                 _advanceLightboxIndex(direction);
                 updateLightbox();
                 imageEl.style.transition = 'none';
@@ -872,10 +953,10 @@
                 imageEl.style.opacity = '0';
                 // Force le style initial avant l'animation d'entrée.
                 void imageEl.offsetWidth;
-                imageEl.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease-out';
+                imageEl.style.transition = 'transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease-out';
                 imageEl.style.transform = 'translate3d(0, 0, 0)';
                 imageEl.style.opacity = '1';
-                awaitLightboxPhase(imageEl, 340, () => {
+                awaitLightboxPhase(imageEl, 240, () => {
                     imageEl.style.transition = '';
                     imageEl.style.transform = '';
                     imageEl.style.opacity = '';
@@ -888,7 +969,27 @@
         function updateLightbox() {
             const img = lightboxImages[currentLightboxIndex];
             const imageEl = document.getElementById('lightboxImg');
+            imageEl.alt = img.title;
+            imageEl.classList.remove('gallery-image-unavailable');
+            const retry = document.getElementById('lightboxRetry');
+            if (retry) retry.hidden = true;
+            imageEl.onerror = () => {
+                imageEl.classList.add('gallery-image-unavailable');
+                if (retry) retry.hidden = false;
+            };
+            imageEl.onload = () => {
+                imageEl.classList.remove('gallery-image-unavailable');
+                if (retry) retry.hidden = true;
+            };
+            if (retry) retry.onclick = () => {
+                retry.hidden = true;
+                imageEl.src = img.url + (img.url.includes('?') ? '&' : '?') + 'retry=' + Date.now();
+            };
             imageEl.src = img.url;
+            for (const id of ['lightboxPrevBtn','lightboxNextBtn']) {
+                const button = document.getElementById(id);
+                if (button) button.hidden = lightboxImages.length < 2;
+            }
             document.getElementById('lightboxCaption').textContent = img.title;
             document.getElementById('lightboxCounter').textContent = `${currentLightboxIndex + 1} / ${lightboxImages.length}`;
             _preloadLightboxNeighbors();
@@ -919,8 +1020,10 @@
             }
 
             if (!lightbox || !lightbox.classList.contains('active')) return;
-            if (e.key === 'ArrowLeft')  navigateLightbox(-1);
-            if (e.key === 'ArrowRight') navigateLightbox(1);
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                navigateLightbox(e.key === 'ArrowLeft' ? -1 : 1);
+            }
         });
 
         // Close lightbox on background click
@@ -939,7 +1042,7 @@
         const _lbImg = document.getElementById('lightboxImg');
 
         _lbEl.addEventListener('touchstart', (e) => {
-            if (_lightboxAnimating || e.touches.length !== 1 || e.target.closest?.('button')) return;
+            if (_lightboxAnimating || lightboxImages.length < 2 || e.touches.length !== 1 || e.target.closest?.('button')) return;
             clearTimeout(_lightboxTouchTimer);
             _lbTouchActive = true;
             _lbTouchStartX = e.touches[0].clientX;
