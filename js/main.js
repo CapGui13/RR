@@ -1236,7 +1236,8 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                     const [groupB, dateB] = newsSortKey(b);
                     return groupA - groupB || dateA - dateB;
                 });
-                actContainer.innerHTML = sortedNews.map(a => {
+                const hasUpcomingNews = sortedNews.some(a => newsSortKey(a)[0] === 0);
+                const newsHtml = sortedNews.map(a => {
                     if (a.type === 'ateliers') {
                         const lignes = (a.lignes || []).map(l => `
                             <li class="atelier-line" data-event-date="${escapeHtml(l.dateTri)}">
@@ -1279,7 +1280,20 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                             <p${descriptionClass}>${escapeHtml(a.description)}</p>${detail}${note}${inscriptions}
                         </div>${visual}
                     </div>`;
-                }).join('') || '<p>Aucune actualité pour le moment.</p>';
+                }).join('');
+                if (hasUpcomingNews) {
+                    actContainer.innerHTML = newsHtml;
+                } else {
+                    actContainer.innerHTML = `
+                        <section id="newsPhotoPreview" class="news-photo-preview" aria-labelledby="newsPhotoTitle" hidden>
+                            <h3 id="newsPhotoTitle" class="news-photo-title">La vie du club en images</h3>
+                            <div id="newsPhotoGrid" class="news-photo-grid"></div>
+                            <button type="button" id="newsPhotoAll" class="news-photo-all">Voir toute la galerie <span aria-hidden="true">→</span></button>
+                        </section>
+                        <section id="newsRecent" class="news-recent">
+                            ${newsHtml ? '<h3 id="newsRecentTitle" class="news-photo-title" hidden>Actualités récentes</h3>' + newsHtml : '<p id="newsEmpty">Aucune actualité pour le moment.</p>'}
+                        </section>`;
+                }
 
                 // Affiches des événements : ouverture en surimpression sur la page, sans nouvel onglet.
                 const posterModal = document.getElementById('eventPosterModal');

@@ -611,8 +611,61 @@
             }
         }
 
+        // === APERÇU ALÉATOIRE DE LA GALERIE DANS LES ACTUALITÉS ===
+        let newsPhotoSelection = [];
+        let newsPhotoSignature = null;
+        function selectNewsPhotos(photos, previous = [], random = Math.random) {
+            const unique = [...new Map(photos.filter(p => p && p.url).map(p => [p.url, p])).values()];
+            const byUrl = new Map(unique.map(p => [p.url, p]));
+            const selected = [...new Set(previous)].filter(url => byUrl.has(url)).slice(0, 6);
+            const chosen = new Set(selected);
+            const pool = unique.filter(p => !chosen.has(p.url));
+            while (selected.length < 6 && pool.length) {
+                const index = Math.floor(random() * pool.length);
+                selected.push(pool.splice(index, 1)[0].url);
+            }
+            return selected.map(url => byUrl.get(url));
+        }
+
+        function renderNewsPhotoPreview() {
+            const section = document.getElementById('newsPhotoPreview');
+            if (!section) return;
+            const grid = document.getElementById('newsPhotoGrid');
+            const recent = document.getElementById('newsRecent');
+            const recentTitle = document.getElementById('newsRecentTitle');
+            const empty = document.getElementById('newsEmpty');
+            const photos = selectNewsPhotos(galleryImages, newsPhotoSelection);
+            newsPhotoSelection = photos.map(p => p.url);
+            section.hidden = !photos.length;
+            if (recentTitle) recentTitle.hidden = !photos.length;
+            if (recent && empty) recent.hidden = Boolean(photos.length);
+            const signature = JSON.stringify(photos.map(p => [p.url, p.title]));
+            if (signature === newsPhotoSignature) return;
+            newsPhotoSignature = signature;
+            grid.replaceChildren();
+            photos.forEach((photo, index) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'news-photo-thumb';
+                button.setAttribute('aria-label', 'Ouvrir la photo : ' + (photo.title || 'Bridge Club Roy René'));
+                const img = document.createElement('img');
+                img.src = photo.url;
+                img.alt = photo.title || 'Photo du club';
+                img.loading = 'lazy';
+                img.decoding = 'async';
+                button.appendChild(img);
+                button.addEventListener('click', () => openLightbox(index, button, photos));
+                grid.appendChild(button);
+            });
+            document.getElementById('newsPhotoAll').onclick = () => {
+                filterGallery('all', document.querySelector('.gallery-filters [data-filter="all"]'));
+                toggleOverlay('galleryDropdown');
+            };
+        }
+
         // === GALLERY INITIALIZATION ===
         function initGallery() {
+            renderNewsPhotoPreview();
             const grid = document.getElementById('galleryGrid');
 
             grid.innerHTML = '';
@@ -667,7 +720,11 @@
         let _lightboxTrapCleanup = null;
         let _lightboxOpener = null;
 
-        function openLightbox(index, opener) {
+        let lightboxImages = [];
+
+        function openLightbox(index, opener, images = filteredImages) {
+            if (!images[index]) return;
+            lightboxImages = images.slice();
             currentLightboxIndex = index;
             updateLightbox();
             const lb = document.getElementById('lightbox');
@@ -696,17 +753,17 @@
 
         function _advanceLightboxIndex(direction) {
             currentLightboxIndex += direction;
-            if (currentLightboxIndex < 0) currentLightboxIndex = filteredImages.length - 1;
-            if (currentLightboxIndex >= filteredImages.length) currentLightboxIndex = 0;
+            if (currentLightboxIndex < 0) currentLightboxIndex = lightboxImages.length - 1;
+            if (currentLightboxIndex >= lightboxImages.length) currentLightboxIndex = 0;
         }
 
         function _preloadLightboxNeighbors() {
-            if (filteredImages.length < 2) return;
+            if (lightboxImages.length < 2) return;
             [-1, 1].forEach(offset => {
                 let index = currentLightboxIndex + offset;
-                if (index < 0) index = filteredImages.length - 1;
-                if (index >= filteredImages.length) index = 0;
-                const neighbor = filteredImages[index];
+                if (index < 0) index = lightboxImages.length - 1;
+                if (index >= lightboxImages.length) index = 0;
+                const neighbor = lightboxImages[index];
                 if (!neighbor || !neighbor.url) return;
                 const preload = new Image();
                 preload.decoding = 'async';
@@ -715,9 +772,9 @@
         }
 
         function navigateLightbox(direction, animated = true) {
-            if (!filteredImages.length || _lightboxAnimating) return;
+            if (!lightboxImages.length || _lightboxAnimating) return;
             const imageEl = document.getElementById('lightboxImg');
-            if (!animated || filteredImages.length < 2 || !imageEl) {
+            if (!animated || lightboxImages.length < 2 || !imageEl) {
                 _advanceLightboxIndex(direction);
                 updateLightbox();
                 return;
@@ -773,11 +830,11 @@
         }
 
         function updateLightbox() {
-            const img = filteredImages[currentLightboxIndex];
+            const img = lightboxImages[currentLightboxIndex];
             const imageEl = document.getElementById('lightboxImg');
             imageEl.src = img.url;
             document.getElementById('lightboxCaption').textContent = img.title;
-            document.getElementById('lightboxCounter').textContent = `${currentLightboxIndex + 1} / ${filteredImages.length}`;
+            document.getElementById('lightboxCounter').textContent = `${currentLightboxIndex + 1} / ${lightboxImages.length}`;
             _preloadLightboxNeighbors();
         }
 
