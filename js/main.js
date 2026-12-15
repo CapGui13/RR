@@ -377,15 +377,31 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
         const _overlayCloseTimers = {};
         const _overlayOpener = {};
 
+        let _locationMapConnectionPrepared = false;
+
+        function prepareLocationMapConnection() {
+            if (_locationMapConnectionPrepared) return;
+            const mapIframe = document.querySelector('#locationDropdown iframe[data-src]');
+            if (!mapIframe) return;
+            const link = document.createElement('link');
+            link.rel = 'preconnect';
+            link.href = new URL(mapIframe.dataset.src).origin;
+            document.head.appendChild(link);
+            _locationMapConnectionPrepared = true;
+        }
+
         function loadLocationMap() {
             const mapIframe = document.querySelector('#locationDropdown iframe[data-src]');
             if (!mapIframe) return;
+            // Le chargement à la demande est déjà assuré par data-src.
+            // Une fois la modale ouverte, ne plus différer le chargement natif.
+            mapIframe.setAttribute('loading', 'eager');
             mapIframe.src = mapIframe.dataset.src;
             mapIframe.removeAttribute('data-src');
         }
 
-        // Google Maps est chargé uniquement à l'ouverture de « Nous trouver ».
-        // Ne pas contacter le service tiers pour les visiteurs qui ne consultent pas la carte.
+        // La carte reste chargée uniquement à l'ouverture de « Nous trouver ».
+        // Préparer la connexion seulement sur un signe d'intérêt pour ce bouton.
 
         function toggleOverlay(id) {
             const overlay = document.getElementById(id);
@@ -422,8 +438,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                     if (!galleryLoaded) loadGalleryPublic().then(() => initGallery());
                 }
 
-                // Si l'utilisateur ouvre « Nous trouver » avant le préchargement différé,
-                // on charge immédiatement la carte.
+                // Charger la carte immédiatement lors de la première ouverture.
                 if (id === 'locationDropdown') {
                     loadLocationMap();
                 }
@@ -710,6 +725,11 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
 
         function bindMainUiActions() {
             document.querySelectorAll('.nav-card button[data-overlay]').forEach((btn) => {
+                if (btn.getAttribute('data-overlay') === 'locationDropdown') {
+                    btn.addEventListener('pointerenter', prepareLocationMapConnection, { passive: true });
+                    btn.addEventListener('focus', prepareLocationMapConnection);
+                    btn.addEventListener('pointerdown', prepareLocationMapConnection, { passive: true });
+                }
                 btn.addEventListener('click', function() {
                     const overlayId = btn.getAttribute('data-overlay');
                     if (!overlayId) return;
