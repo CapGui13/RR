@@ -713,46 +713,23 @@
             return mutateAdminGallery({ action: 'delete', id }, 'Photo supprimée');
         }
 
-        let thumbnailSupport = null;
-        let thumbnailSupportPromise = null;
+        function galleryVariant(photo, key) {
+            const url = photo.variants?.[key];
+            return typeof url === 'string' && /^\/gallery\/(?:variants|images)\/[^?#]+\.webp$/i.test(url) ? url : null;
+        }
 
         function thumbnailUrl(photo) {
+            const stored = galleryVariant(photo, 'thumb');
+            if (stored) return stored;
+            // Legacy photos remain usable while static variants are being generated.
             const match = /^\/gallery\/images\/(\d+\.(?:jpg|jpeg|png|webp|gif))$/i.exec(photo.url);
             return match ? GALLERY_API_URL + '?thumb=' + encodeURIComponent(match[1]) : photo.url;
         }
 
-        // Une seule détection par visite. Une API ancienne ou inaccessible ne
-        // provoque pas une requête en erreur pour chacune des photos.
-        function checkThumbnailSupport(photo) {
-            if (thumbnailSupport !== null) return Promise.resolve(thumbnailSupport);
-            if (thumbnailSupportPromise) return thumbnailSupportPromise;
-            const url = thumbnailUrl(photo);
-            if (url === photo.url) return Promise.resolve(false);
-            thumbnailSupportPromise = new Promise(resolve => {
-                const probe = new Image();
-                let finished = false;
-                const finish = value => {
-                    if (finished) return;
-                    finished = true;
-                    clearTimeout(timer);
-                    probe.onload = probe.onerror = null;
-                    thumbnailSupport = value;
-                    resolve(value);
-                };
-                const timer = setTimeout(() => finish(false), 1800);
-                probe.onload = () => finish(true);
-                probe.onerror = () => finish(false);
-                probe.src = url;
-            });
-            return thumbnailSupportPromise;
-        }
-
-        // Ne lancer le test de l'API miniature qu'au moment où une photo approche
-        // réellement de l'écran (y compris les galeries dans un accordéon fermé).
         const pendingThumbnailSources = new WeakMap();
         let thumbnailObserver = null;
-        function setThumbnailSource(img, photo) {
-            if (typeof IntersectionObserver !== 'function') {
+        function setThumbnailSource(img, photo, eager = false) {
+            if (eager || typeof IntersectionObserver !== 'function') {
                 applyThumbnailSource(img, photo);
                 return;
             }
@@ -795,16 +772,7 @@
                     img.alt = 'Photo indisponible : ' + photo.title;
                 }
             };
-            const url = thumbnailUrl(photo);
-            if (url === photo.url || thumbnailSupport === false) {
-                img.src = photo.url;
-            } else if (thumbnailSupport === true) {
-                img.src = url;
-            } else {
-                checkThumbnailSupport(photo).then(supported => {
-                    if (img.isConnected) img.src = supported ? url : photo.url;
-                });
-            }
+            img.src = thumbnailUrl(photo);
         }
 
         // === APERÇU ALÉATOIRE DE LA GALERIE DANS LES ACTUALITÉS ===
@@ -847,7 +815,7 @@
             setNewsSectionLabel(hasPhotos ? 'Galerie' : 'Actualités');
             if (recentTitle) recentTitle.hidden = !hasPhotos;
             if (recent && empty) recent.hidden = hasPhotos;
-            const signature = JSON.stringify(photos.map(p => [p.url, p.title]));
+            const signature = JSON.stringify(photos.map(p => [p.url, p.title, p.variants]));
             if (signature === newsPhotoSignature && grid === newsPhotoRenderedGrid) return;
             newsPhotoSignature = signature;
             newsPhotoRenderedGrid = grid;
@@ -860,9 +828,10 @@
                 button.setAttribute('aria-label', 'Ouvrir la photo : ' + (photo.title || 'Bridge Club Roy René'));
                 const img = document.createElement('img');
                 img.alt = photo.title || 'Photo du club';
-                img.loading = 'lazy';
+                img.loading = 'eager';
                 img.decoding = 'async';
-                setThumbnailSource(img, photo);
+                img.fetchPriority = index < 3 ? 'auto' : 'low';
+                setThumbnailSource(img, photo, true);
                 button.appendChild(img);
                 button.addEventListener('click', () => openLightbox(index, button, photos));
                 grid.appendChild(button);
@@ -881,7 +850,7 @@
             const grid = document.getElementById('galleryGrid');
             const modal = document.getElementById('galleryDropdown');
             if (!grid || !modal?.classList.contains('active')) return;
-            const signature = JSON.stringify([galleryLoaded, filteredImages.map(p => [p.id,p.url,p.title,p.category])]);
+            const signature = JSON.stringify([galleryLoaded, filteredImages.map(p => [p.id,p.url,p.title,p.category,p.variants])]);
             if (signature === fullGallerySignature) return;
             fullGallerySignature = signature;
             releaseThumbnailObservers(grid);
@@ -941,6 +910,7 @@
         let _lightboxAnimating = false;
         let _lightboxQueue = [];
         let lightboxPreloads = new Map();
+        let lightboxRequest = 0;
         const MAX_QUEUED_NAVIGATION = 2;
         let _lightboxPhaseCleanup = null;
         let _lightboxFocusTimer = null;
@@ -988,6 +958,7 @@
             clearTimeout(_lightboxTouchTimer);
             _lightboxAnimating = false;
             _lightboxQueue = [];
+            lightboxRequest++;
             lightboxPreloads.clear();
             _lbTouchActive = false;
             _lbHorizontalDrag = false;
@@ -1029,24 +1000,51 @@
             if (currentLightboxIndex >= lightboxImages.length) currentLightboxIndex = 0;
         }
 
+        function lightboxPhotoUrl(photo) {
+            const pixels = Math.max(window.innerWidth, window.innerHeight) * Math.min(window.devicePixelRatio || 1, 2);
+            const medium = galleryVariant(photo, 'medium');
+            const large = galleryVariant(photo, 'large');
+            return (pixels <= 1400 ? medium || large : large || medium) || photo.url;
+        }
+
+        function prepareLightboxImage(url, priority = 'low') {
+            if (lightboxPreloads.has(url)) {
+                const existing = lightboxPreloads.get(url);
+                if (priority === 'high') existing.image.fetchPriority = 'high';
+                return existing;
+            }
+            const image = new Image();
+            image.decoding = 'async';
+            image.fetchPriority = priority;
+            const ready = new Promise((resolve, reject) => {
+                image.onload = () => {
+                    if (typeof image.decode === 'function') image.decode().catch(() => {}).then(() => resolve(image));
+                    else resolve(image);
+                };
+                image.onerror = () => reject(new Error('Photo indisponible'));
+            });
+            // Preload failures are handled when the photo is actually requested.
+            ready.catch(() => { if (lightboxPreloads.get(url)?.image === image) lightboxPreloads.delete(url); });
+            const entry = { image, ready };
+            lightboxPreloads.set(url, entry);
+            image.src = url;
+            return entry;
+        }
+
         function _preloadLightboxNeighbors() {
-            const needed = new Set();
-            if (lightboxImages.length > 1) {
+            const current = lightboxImages[currentLightboxIndex];
+            const needed = new Set(current ? [lightboxPhotoUrl(current), current.url] : []);
+            const connection = navigator.connection;
+            if (lightboxImages.length > 1 && !connection?.saveData && !/^(slow-)?2g$/.test(connection?.effectiveType || '')) {
                 for (const offset of [-1, 1]) {
                     const i = (currentLightboxIndex + offset + lightboxImages.length) % lightboxImages.length;
-                    const url = lightboxImages[i]?.url;
-                    if (url) needed.add(url);
+                    const url = lightboxPhotoUrl(lightboxImages[i]);
+                    needed.add(url);
+                    prepareLightboxImage(url);
                 }
             }
             for (const url of lightboxPreloads.keys()) {
                 if (!needed.has(url)) lightboxPreloads.delete(url);
-            }
-            for (const url of needed) {
-                if (lightboxPreloads.has(url)) continue;
-                const image = new Image();
-                image.decoding = 'async';
-                image.src = url;
-                lightboxPreloads.set(url, image);
             }
         }
 
@@ -1108,23 +1106,45 @@
         function updateLightbox() {
             const img = lightboxImages[currentLightboxIndex];
             const imageEl = document.getElementById('lightboxImg');
+            const request = ++lightboxRequest;
+            const preferred = lightboxPhotoUrl(img);
+            const preview = galleryVariant(img, 'thumb');
             imageEl.alt = img.title;
             imageEl.classList.remove('gallery-image-unavailable');
             const retry = document.getElementById('lightboxRetry');
             if (retry) retry.hidden = true;
-            imageEl.onerror = () => {
+            imageEl.onerror = null;
+            imageEl.onload = null;
+
+            const showError = () => {
+                if (request !== lightboxRequest) return;
                 imageEl.classList.add('gallery-image-unavailable');
                 if (retry) retry.hidden = false;
             };
-            imageEl.onload = () => {
-                imageEl.classList.remove('gallery-image-unavailable');
-                if (retry) retry.hidden = true;
+            const showFull = (url, fallback = true) => {
+                prepareLightboxImage(url, 'high').ready.then(() => {
+                    if (request !== lightboxRequest) return;
+                    imageEl.onerror = showError;
+                    imageEl.onload = () => {
+                        imageEl.classList.remove('gallery-image-unavailable');
+                        if (retry) retry.hidden = true;
+                    };
+                    imageEl.src = url;
+                }).catch(() => {
+                    if (request !== lightboxRequest) return;
+                    if (fallback && url !== img.url) showFull(img.url, false);
+                    else showError();
+                });
             };
+            const cached = lightboxPreloads.get(preferred)?.image;
+            if (cached?.complete && cached.naturalWidth) imageEl.src = preferred;
+            else if (preview) imageEl.src = preview;
+            else imageEl.removeAttribute('src');
+            showFull(preferred);
             if (retry) retry.onclick = () => {
                 retry.hidden = true;
-                imageEl.src = img.url + (img.url.includes('?') ? '&' : '?') + 'retry=' + Date.now();
+                showFull(img.url + (img.url.includes('?') ? '&' : '?') + 'retry=' + Date.now(), false);
             };
-            imageEl.src = img.url;
             for (const id of ['lightboxPrevBtn','lightboxNextBtn']) {
                 const button = document.getElementById(id);
                 if (button) button.hidden = lightboxImages.length < 2;
