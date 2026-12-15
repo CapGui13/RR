@@ -279,6 +279,7 @@ layout: null
     </div>
 
 
+    <a class="skip-link" href="#main-content">Aller au contenu principal</a>
     <header>
         <div class="header-content">
             <div class="logo-section">
@@ -404,12 +405,12 @@ layout: null
                 <h2 class="gallery-title" id="gallery-title">Galerie Photos</h2>
 
                 
-                <div class="gallery-filters">
-                    <button type="button" class="filter-btn active" data-filter="all">Toutes</button>
-                    <button type="button" class="filter-btn" data-filter="salle">La Salle</button>
-                    <button type="button" class="filter-btn" data-filter="tournois">Tournois</button>
-                    <button type="button" class="filter-btn" data-filter="cours">Cours</button>
-                    <button type="button" class="filter-btn" data-filter="events">Événements</button>
+                <div class="gallery-filters" role="group" aria-label="Filtrer les photos">
+                    <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">Toutes</button>
+                    <button type="button" class="filter-btn" data-filter="salle" aria-pressed="false">La Salle</button>
+                    <button type="button" class="filter-btn" data-filter="tournois" aria-pressed="false">Tournois</button>
+                    <button type="button" class="filter-btn" data-filter="cours" aria-pressed="false">Cours</button>
+                    <button type="button" class="filter-btn" data-filter="events" aria-pressed="false">Événements</button>
                     <button type="button" class="filter-btn admin-btn" data-admin-open title="Administration" aria-label="Accès à l'administration">⚙️</button>
                 </div>
 
@@ -464,24 +465,28 @@ layout: null
             <form id="contactForm" novalidate>
                 <div class="form-row">
                     <div class="field-wrap">
-                        <input type="text" name="name" placeholder="Nom et prénom *" required aria-label="Nom et prénom" autocomplete="name" aria-describedby="err-name" aria-invalid="false">
+                        <label class="contact-field-label" for="contact-name">Nom et prénom *</label>
+                        <input type="text" id="contact-name" name="name" placeholder="Nom et prénom *" required autocomplete="name" aria-describedby="err-name" aria-invalid="false">
                         <span class="field-error" id="err-name" aria-live="polite"></span>
                     </div>
                     <div class="field-wrap">
-                        <input type="tel" name="phone" placeholder="Numéro de téléphone *" required aria-label="Téléphone" autocomplete="tel" aria-describedby="err-phone" aria-invalid="false">
+                        <label class="contact-field-label" for="contact-phone">Numéro de téléphone *</label>
+                        <input type="tel" id="contact-phone" name="phone" placeholder="Numéro de téléphone *" required autocomplete="tel" aria-describedby="err-phone" aria-invalid="false">
                         <span class="field-error" id="err-phone" aria-live="polite"></span>
                     </div>
                 </div>
                 <div class="field-wrap">
-                    <input type="email" name="email" placeholder="E-mail *" required aria-label="Email" autocomplete="email" aria-describedby="err-email" aria-invalid="false">
+                    <label class="contact-field-label" for="contact-email">E-mail *</label>
+                    <input type="email" id="contact-email" name="email" placeholder="E-mail *" required autocomplete="email" aria-describedby="err-email" aria-invalid="false">
                     <span class="field-error" id="err-email" aria-live="polite"></span>
                 </div>
                 <div class="field-wrap">
-                    <textarea name="message" placeholder="Message *" rows="6" aria-label="Message" required aria-describedby="err-message" aria-invalid="false"></textarea>
+                    <label class="contact-field-label" for="contact-message">Message *</label>
+                    <textarea id="contact-message" name="message" placeholder="Message *" rows="6" required aria-describedby="err-message" aria-invalid="false"></textarea>
                     <span class="field-error" id="err-message" aria-live="polite"></span>
                 </div>
                 <!-- Honeypot — invisible pour les humains, piège pour les bots -->
-                <div class="honeypot-field" aria-hidden="true">
+                <div class="honeypot-field" aria-hidden="true" inert>
                     <input type="text" name="website" tabindex="-1" autocomplete="off" value="">
                 </div>
                 <div id="contactFormStatus" class="form-status" role="status" aria-live="polite"></div>
@@ -502,7 +507,7 @@ layout: null
     </div>
 
 
-    <main class="main-container">
+    <main class="main-container" id="main-content" tabindex="-1">
         <article class="section-card">
             <button class="section-card-toggle" aria-expanded="false" aria-controls="card-content-cours" aria-label="Section Cours — afficher ou masquer">
                 <span class="section-card-toggle-title" aria-hidden="true">Cours</span>

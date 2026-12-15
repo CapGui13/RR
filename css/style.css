@@ -4078,3 +4078,31 @@
 .lightbox-img.gallery-image-unavailable { visibility: hidden; }
 .gallery-empty-message { grid-column: 1 / -1; text-align: center; }
 .lightbox button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+
+
+/* === LOT B : ACCESSIBILITÉ === */
+.skip-link { position: fixed; top: .75rem; left: .75rem; z-index: 100000; padding: .8rem 1rem; border-radius: 6px; background: #fff; color: #1a4d2e; font-weight: 700; transform: translateY(-200%); }
+.skip-link:focus { transform: none; }
+:where(a,button,input,textarea,select,[tabindex]):focus-visible { outline: 3px solid #1854a2; outline-offset: 3px; box-shadow: 0 0 0 2px #fff; }
+:where(.contact-modal,.lightbox,.event-poster-modal) :where(a,button,input,textarea,select,[tabindex]):focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 2px #172a20; }
+.contact-field-label { display:block; color:#fff; font-size:.95rem; font-weight:600; margin-bottom:.3rem; }
+.contact-modal-content input, .contact-modal-content textarea { font-size:1rem; }
+.contact-modal-content .field-wrap { min-width:0; margin-bottom:.8rem; }
+.contact-modal-content .field-error { position:static; display:block; color:#ffe1e1; font-size:.875rem; white-space:normal; overflow-wrap:anywhere; margin-top:.2rem; }
+.contact-modal-content .field-error:empty { display:none; }
+.contact-modal-content .form-row { margin-bottom:0; }
+.close-btn { min-width:44px; min-height:44px; display:grid; place-items:center; }
+.filter-btn { min-height:44px; }
+.event-visual-cta { color:#4056a5; font-size:.875rem; }
+.festival-registration-link { background:#276b54; font-size:.875rem; }
+.workshop-course-note { font-size:.875rem; color:#595959; }
+.atelier-next-label, .badge-prochain { font-size:.75rem; }
+.contact-modal-infos::before, .contact-modal-infos > .contact-info-item label { color:#fff; font-size:.875rem; }
+.admin-photo-delete { background:#ba2436; min-height:44px; }
+.admin-photo-delete:hover { background:#a41d2e; }
+.admin-photo-reorder { display:flex; flex-wrap:wrap; gap:.4rem; margin:.4rem 0; }
+.admin-photo-reorder button { flex:1 1 4rem; min-height:44px; border:1px solid #315e42; border-radius:6px; padding:.3rem; background:#fff; color:#1a4d2e; font:inherit; font-size:.875rem; cursor:pointer; }
+.admin-photo-reorder button:disabled { opacity:.5; cursor:default; }
+.admin-photo-info input, .admin-photo-info select { min-height:40px; }
+@media (max-width:599px) { .contact-modal-content .form-row { grid-template-columns:1fr; gap:0; } }
+@media (max-width:360px) { .atelier-program-line { grid-template-columns:minmax(0,1fr); } .atelier-next-label { grid-column:auto; } .contact-modal-content { padding:1rem; } .contact-modal-content h2 { padding-inline:1.75rem; font-size:1.4rem; } }

@@ -173,17 +173,17 @@
                 <h2 class="admin-title" id="admin-title">🔒 Administration - Galerie Photos</h2>
                 <div id="adminLogin" class="admin-section">
                     <p class="admin-subtitle">Entrez le mot de passe pour gérer les photos</p>
-                    <div class="admin-login-form"><div class="admin-password-wrap"><input type="password" id="adminPassword" placeholder="Mot de passe" autocomplete="current-password"><button type="button" class="admin-eye-btn" id="adminEyeBtn" title="Afficher/masquer le mot de passe" aria-label="Afficher le mot de passe">👁</button></div><button type="button" id="adminLoginBtn" class="admin-btn-login">Se connecter</button></div>
+                    <div class="admin-login-form"><div class="admin-password-wrap"><input type="password" id="adminPassword" aria-label="Mot de passe administrateur" placeholder="Mot de passe" autocomplete="current-password"><button type="button" class="admin-eye-btn" id="adminEyeBtn" title="Afficher/masquer le mot de passe" aria-label="Afficher le mot de passe">👁</button></div><button type="button" id="adminLoginBtn" class="admin-btn-login">Se connecter</button></div>
                     <div class="admin-remember-row"><label class="admin-remember-label"><input type="checkbox" id="adminRememberDevice"><span>Mémoriser cette connexion sur cet appareil</span></label><button type="button" id="adminForgetDevice" class="admin-forget-btn admin-hidden-inline">Oublier cet appareil</button></div>
                     <p id="adminRememberStatus" class="admin-remember-status admin-hidden-inline">✓ Connexion mémorisée sans expiration — le mot de passe n'est pas stocké dans le navigateur.</p>
                 </div>
                 <div id="adminDashboard" class="admin-hidden-inline">
                     <div class="admin-dashboard-bar"><button type="button" id="adminLogoutBtn" class="admin-btn-logout">↪ Déconnexion</button></div>
-                    <div class="admin-tabs"><button type="button" class="admin-tab active" data-admin-tab="upload">📤 Ajouter des photos</button><button type="button" class="admin-tab" data-admin-tab="manage">📋 Gérer les photos</button></div>
+                    <div class="admin-tabs"><button type="button" class="admin-tab active" aria-pressed="true" data-admin-tab="upload">📤 Ajouter des photos</button><button type="button" class="admin-tab" aria-pressed="false" data-admin-tab="manage">📋 Gérer les photos</button></div>
                     <div id="uploadTab" class="admin-tab-content">
-                        <div class="upload-zone" id="uploadZone"><div class="upload-icon">📸</div><p class="upload-text">Glissez-déposez vos photos ici</p><p class="upload-subtext">ou cliquez pour sélectionner</p><input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="admin-hidden-inline"></div>
+                        <div class="upload-zone" id="uploadZone" role="button" tabindex="0" aria-label="Sélectionner des photos à importer"><div class="upload-icon">📸</div><p class="upload-text">Glissez-déposez vos photos ici</p><p class="upload-subtext">ou cliquez pour sélectionner</p><input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="admin-hidden-inline"></div>
                         <div id="uploadPreview" class="upload-preview"></div>
-                        <div id="uploadForm" class="admin-hidden-inline"><h3 id="uploadDetailsTitle">Détails de la photo</h3><input type="text" id="photoTitle" maxlength="120" placeholder="Titre de la photo *" class="admin-input"><select id="photoCategory" class="admin-input"><option value="">-- Choisir une catégorie --</option><option value="salle">La Salle</option><option value="tournois">Tournois</option><option value="cours">Cours</option><option value="events">Événements</option></select><div class="admin-actions"><button type="button" id="publishPhotoBtn" class="admin-btn-publish">✓ Publier</button><button type="button" id="cancelUploadBtn" class="admin-btn-cancel">✕ Annuler</button></div></div>
+                        <div id="uploadForm" class="admin-hidden-inline"><h3 id="uploadDetailsTitle">Détails de la photo</h3><input type="text" id="photoTitle" aria-label="Titre de la photo" maxlength="120" placeholder="Titre de la photo *" class="admin-input"><select id="photoCategory" aria-label="Catégorie de la photo" class="admin-input"><option value="">-- Choisir une catégorie --</option><option value="salle">La Salle</option><option value="tournois">Tournois</option><option value="cours">Cours</option><option value="events">Événements</option></select><div class="admin-actions"><button type="button" id="publishPhotoBtn" class="admin-btn-publish">✓ Publier</button><button type="button" id="cancelUploadBtn" class="admin-btn-cancel">✕ Annuler</button></div></div>
                     </div>
                     <div id="manageTab" class="admin-tab-content admin-hidden-inline"><div class="admin-photos-list" id="adminPhotosList"></div></div>
                 </div>
@@ -298,8 +298,11 @@
 
         function switchAdminTab(event, tab) {
             if (isPublishingPhotos) return;
-            document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
-            event.target.classList.add('active');
+            document.querySelectorAll('.admin-tab').forEach(t => {
+                const active = t.dataset.adminTab === tab;
+                t.classList.toggle('active', active);
+                t.setAttribute('aria-pressed', String(active));
+            });
 
             document.getElementById('uploadTab').style.display = tab === 'upload' ? 'block' : 'none';
             document.getElementById('manageTab').style.display = tab === 'manage' ? 'block' : 'none';
@@ -336,6 +339,11 @@
             uploadZone.dataset.uploadBound = '1';
             uploadZone.addEventListener('click', e => {
                 if (e.target !== fileInput && !isPublishingPhotos) fileInput.click();
+            });
+            uploadZone.addEventListener('keydown', e => {
+                if (e.target !== uploadZone || !['Enter',' '].includes(e.key)) return;
+                e.preventDefault();
+                if (!isPublishingPhotos) fileInput.click();
             });
             uploadZone.addEventListener('dragover', (e) => {
                 e.preventDefault();
@@ -537,6 +545,34 @@
                 setThumbnailSource(card.querySelector('img'), photo);
                 // Rename on input blur + fix text selection (disable drag while editing)
                 const titleInput = card.querySelector('input[type=text]');
+                titleInput.setAttribute('aria-label', 'Titre de la photo : ' + photo.title);
+                card.querySelector('select').setAttribute('aria-label', 'Catégorie de la photo : ' + photo.title);
+                card.querySelector('.admin-photo-delete').setAttribute('aria-label', 'Supprimer la photo : ' + photo.title);
+                const orderControls = document.createElement('div');
+                orderControls.className = 'admin-photo-reorder';
+                [-1, 1].forEach(direction => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.dataset.moveDirection = String(direction);
+                    button.textContent = direction < 0 ? '↑ Monter' : '↓ Descendre';
+                    button.setAttribute('aria-label', (direction < 0 ? 'Monter : ' : 'Descendre : ') + photo.title);
+                    button.disabled = !galleryImages[index + direction];
+                    button.addEventListener('click', async () => {
+                        if (adminMutationPending || isPublishingPhotos) return;
+                        const current = galleryImages.findIndex(p => p.id === photo.id);
+                        const target = galleryImages[current + direction];
+                        if (current < 0 || !target) return;
+                        const order = movePhotoOrder(galleryImages, photo.id, target.id);
+                        if (!order) return;
+                        await mutateAdminGallery({ action:'reorder', order }, 'Ordre mis à jour');
+                        const updated = document.querySelector('.admin-photo-card[data-id="' + photo.id + '"]');
+                        const same = updated?.querySelector('[data-move-direction="' + direction + '"]:not(:disabled)');
+                        const alternative = updated?.querySelector('[data-move-direction]:not(:disabled)');
+                        (same || alternative || updated?.querySelector('input'))?.focus({ preventScroll:true });
+                    });
+                    orderControls.appendChild(button);
+                });
+                card.querySelector('.admin-photo-info').insertBefore(orderControls, card.querySelector('.admin-photo-delete'));
                 titleInput.addEventListener('change', function() {
                     renamePhoto(parseInt(this.dataset.id), this.value);
                 });

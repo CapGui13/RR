@@ -338,7 +338,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
             const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
             function getFocusable() {
                 return Array.from(container.querySelectorAll(FOCUSABLE)).filter((el) => {
-                    if (el.closest('[inert]')) return false;
+                    if (el.tabIndex < 0 || el.disabled || el.closest('[inert], [hidden], [aria-hidden="true"]')) return false;
                     const style = window.getComputedStyle(el);
                     return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0;
                 });
@@ -503,7 +503,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 const modalContent = modal.querySelector('.contact-modal-content');
                 if (modalContent) modalContent.scrollTop = 0;
                 if (btn) { btn.classList.add('nav-active'); btn.setAttribute('aria-expanded', 'true'); }
-                setTimeout(() => { _contactTrapCleanup = trapFocus(modal); }, 50);
+                setTimeout(() => { if (modal.classList.contains('active') && !_contactTrapCleanup) _contactTrapCleanup = trapFocus(modal); }, 50);
             }
         }
 
@@ -1516,7 +1516,14 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 content.style.paddingTop = '0px';
 
                 card.classList.add('accordion-open');
+                content.removeAttribute('inert');
                 btn.setAttribute('aria-expanded', 'true');
+                if (prefersReducedMotion()) {
+                    content.style.maxHeight = 'none';
+                    content.style.paddingTop = '18px';
+                    content.style.overflow = 'visible';
+                    return;
+                }
 
                 requestAnimationFrame(function() {
                     requestAnimationFrame(function() {
@@ -1540,6 +1547,16 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 var content = card.querySelector('.card-content');
                 var btn = card.querySelector('.section-card-toggle');
 
+                if (content.contains(document.activeElement)) btn.focus({ preventScroll: true });
+                content.setAttribute('inert', '');
+                if (prefersReducedMotion()) {
+                    card.classList.remove('accordion-open');
+                    btn.setAttribute('aria-expanded', 'false');
+                    content.style.maxHeight = '0px';
+                    content.style.paddingTop = '0px';
+                    content.style.overflow = 'hidden';
+                    return;
+                }
                 var currentH = content.scrollHeight;
                 content.style.overflow = 'hidden';
                 content.style.maxHeight = currentH + 'px';
@@ -1560,6 +1577,12 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
             function initAccordion() {
                 if (!isMobile()) return;
                 document.querySelectorAll('.section-card-toggle').forEach(function(btn) {
+                    var card = btn.closest('.section-card');
+                    var content = card.querySelector('.card-content');
+                    if (content) {
+                        if (card.classList.contains('accordion-open')) content.removeAttribute('inert');
+                        else content.setAttribute('inert', '');
+                    }
                     if (btn._accordionInit) return;
                     btn._accordionInit = true;
 
@@ -1605,6 +1628,8 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                         card.classList.remove('accordion-open');
                         var content = card.querySelector('.card-content');
                         if (content) {
+                            content.removeAttribute('inert');
+                            card.querySelector('.section-card-toggle')?.setAttribute('aria-expanded', 'false');
                             content.style.maxHeight = '';
                             content.style.padding = '';
                             content.style.overflow = '';
