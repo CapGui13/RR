@@ -866,22 +866,20 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                     </div>`;
                 }).join('');
                 releaseThumbnailObservers(actContainer);
-                if (hasUpcomingNews) {
-                    setNewsSectionLabel('Actualités');
-                    actContainer.innerHTML = newsHtml;
-                } else {
-                    actContainer.innerHTML = `
-                        <section id="newsPhotoPreview" class="news-photo-preview" aria-label="Galerie" hidden>
-                            <div id="newsPhotoGrid" class="news-photo-grid"></div>
-                            <button type="button" id="newsPhotoAll" class="news-photo-all">Voir toute la galerie <span aria-hidden="true">→</span></button>
-                        </section>
-                        <section id="newsRecent" class="news-recent">
-                            ${newsHtml ? '<h3 id="newsRecentTitle" class="section-title news-recent-title" hidden>Actualités</h3>' + newsHtml : '<p id="newsEmpty">Aucune actualité pour le moment.</p>'}
-                        </section>`;
-                }
-
+                const galleryHtml = `
+                    <section id="newsPhotoPreview" class="news-photo-preview" aria-label="Galerie" hidden>
+                        <h3 id="newsGalleryTitle" class="section-title news-recent-title" hidden>Galerie</h3>
+                        <div id="newsPhotoGrid" class="news-photo-grid"></div>
+                        <button type="button" id="newsPhotoAll" class="news-photo-all">Voir toute la galerie <span aria-hidden="true">→</span></button>
+                    </section>`;
+                const recentHtml = `
+                    <section id="newsRecent" class="news-recent">
+                        ${newsHtml ? '<h3 id="newsRecentTitle" class="section-title news-recent-title" hidden>Actualités</h3>' + newsHtml : '<p id="newsEmpty">Aucune actualité pour le moment.</p>'}
+                    </section>`;
+                actContainer.dataset.upcomingNews = String(hasUpcomingNews);
+                actContainer.innerHTML = hasUpcomingNews ? recentHtml + galleryHtml : galleryHtml + recentHtml;
                 renderNewsPhotoPreview();
-                if (!hasUpcomingNews && !galleryLoaded) {
+                if (!galleryLoaded) {
                     loadGalleryPublic().then(() => initGallery());
                 }
                 // Affiches des événements : ouverture en surimpression sur la page, sans nouvel onglet.

@@ -812,8 +812,11 @@
             newsPhotoSelection = photos.map(p => p.url);
             const hasPhotos = photos.length > 0;
             section.hidden = !hasPhotos;
-            setNewsSectionLabel(hasPhotos ? 'Galerie' : 'Actualités');
-            if (recentTitle) recentTitle.hidden = !hasPhotos;
+            const upcoming = document.getElementById('actualites-container')?.dataset.upcomingNews === 'true';
+            const galleryTitle = document.getElementById('newsGalleryTitle');
+            setNewsSectionLabel(hasPhotos && !upcoming ? 'Galerie' : 'Actualités');
+            if (recentTitle) recentTitle.hidden = !hasPhotos || upcoming;
+            if (galleryTitle) galleryTitle.hidden = !hasPhotos || !upcoming;
             if (recent && empty) recent.hidden = hasPhotos;
             const signature = JSON.stringify(photos.map(p => [p.url, p.title, p.variants]));
             if (signature === newsPhotoSignature && grid === newsPhotoRenderedGrid) return;

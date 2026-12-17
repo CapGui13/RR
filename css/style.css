@@ -4062,9 +4062,11 @@
     outline: 2px solid #1a4d2e;
     outline-offset: 3px;
 }
+.news-recent:not([hidden]) + .news-photo-preview:not([hidden]),
 .news-photo-preview:not([hidden]) + .news-recent:not([hidden]) {
     margin-top: .75rem;
 }
+.news-recent:not([hidden]) + .news-photo-preview:not([hidden])::before,
 .news-photo-preview:not([hidden]) + .news-recent:not([hidden])::before {
     content: "";
     display: block;
