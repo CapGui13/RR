@@ -190,13 +190,29 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
         }
 
         function visibleNews(news, today = new Date()) {
-            return news.flatMap(a => {
+            const visible = news.flatMap(a => {
                 if (a.type !== 'ateliers') return isNewsExpired(a.dateTri, today) ? [] : [a];
                 const lignes = a.lignes || [];
                 if (!lignes.length) return isNewsExpired(a.dateTri, today) ? [] : [a];
                 const remaining = lignes.filter(l => !isNewsExpired(l.dateTri, today));
                 return remaining.length ? [{ ...a, lignes: remaining }] : [];
             });
+
+            // Au-delà de trois annonces, retirer les plus anciennes déjà passées.
+            // Ne jamais retirer une annonce du jour, à venir ou sans date valide.
+            const excess = visible.length - 3;
+            if (excess <= 0) return visible;
+            const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+            const expired = visible.map((a, index) => {
+                const dates = a.type === 'ateliers' && a.lignes?.length
+                    ? a.lignes.map(l => formatDate(l.dateTri).getTime())
+                    : [formatDate(a.dateTri).getTime()];
+                const lastDate = dates.every(Number.isFinite) ? Math.max(...dates) : NaN;
+                return { index, lastDate };
+            }).filter(a => a.lastDate < todayStart)
+                .sort((a, b) => a.lastDate - b.lastDate || a.index - b.index);
+            const hidden = new Set(expired.slice(0, excess).map(a => a.index));
+            return visible.filter((a, index) => !hidden.has(index));
         }
 
         function updateDates() {

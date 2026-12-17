@@ -28,6 +28,17 @@ test('actualités : restent visibles exactement 14 jours',()=>{
   assert.equal(box.isNewsExpired('16/12/2026',new Date(2026,11,15)),false);
   assert.equal(box.visibleNews([{type:'ateliers',lignes:[{dateTri:'01/12/2026'},{dateTri:'20/12/2026'}]}],new Date(2026,11,16))[0].lignes.length,1);
 });
+test('actualités : limite souple de trois, uniquement pour les annonces passées',()=>{
+  const today=new Date(2026,11,17,14);
+  const event=(day)=>({dateTri:day+'/12/2026'});
+  const dates=(news)=>Array.from(box.visibleNews(news,today),a=>a.dateTri);
+  assert.deepEqual(dates([event('16'),event('14'),event('18'),event('15'),event('19')]),['16/12/2026','18/12/2026','19/12/2026']);
+  assert.deepEqual(dates([event('16'),event('17'),event('18'),event('19'),event('20')]),['17/12/2026','18/12/2026','19/12/2026','20/12/2026']);
+  assert.deepEqual(dates([event('14'),event('15'),event('16')]),['14/12/2026','15/12/2026','16/12/2026']);
+  assert.deepEqual(dates([event('02'),event('16'),event('18')]),['16/12/2026','18/12/2026']);
+  assert.equal(box.visibleNews([event('14'),event('18'),event('19'),{type:'ateliers',lignes:[event('15'),event('20')]}],today).filter(a=>a.type==='ateliers').length,1);
+  assert.equal(box.visibleNews([event('18'),event('19'),event('20'),{description:'Sans date'}],today).length,4);
+});
 test('galerie : ordre, limites et absence de doublons',()=>{
   const photos=Array.from({length:8},(_,i)=>({id:i,url:'/gallery/images/'+i+'.jpg'}));
   assert.equal(JSON.stringify(box.movePhotoOrder(photos,0,2)),JSON.stringify([1,2,0,3,4,5,6,7]));
