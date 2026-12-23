@@ -218,8 +218,9 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
         function updateDates() {
             // Mark past dates avec classe CSS
             document.querySelectorAll('[data-date]').forEach(el => {
-                if (isDatePassed(el.getAttribute('data-date'))) {
-                    el.classList.add('date-passee');
+                const past = isDatePassed(el.getAttribute('data-date'));
+                el.classList.toggle('date-passee', past);
+                if (past) {
                     el.style.textDecoration = '';
                     el.style.color = '';
                 }
@@ -227,9 +228,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
 
             // Mark past events
             document.querySelectorAll('[data-event-date]').forEach(event => {
-                if (isDatePassed(event.getAttribute('data-event-date'))) {
-                    event.classList.add('past');
-                }
+                event.classList.toggle('past', isDatePassed(event.getAttribute('data-event-date')));
             });
 
             highlightNextDates();
@@ -250,8 +249,9 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                 if (!block) return;
                 let found = false;
                 for (let p of block.querySelectorAll('[data-date]')) {
-                    if (!found && !isDatePassed(p.getAttribute('data-date'))) {
-                        p.classList.add('date-prochaine');
+                    const next = !found && !isDatePassed(p.getAttribute('data-date'));
+                    p.classList.toggle('date-prochaine', next);
+                    if (next) {
                         if (!p.querySelector('.badge-prochain')) {
                             const badge = document.createElement('span');
                             badge.className = 'badge-prochain';
@@ -259,6 +259,8 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                             p.appendChild(badge);
                         }
                         found = true;
+                    } else {
+                        p.querySelectorAll('.badge-prochain').forEach(badge => badge.remove());
                     }
                 }
             });
@@ -292,6 +294,7 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
         let _scrollY = 0;
         let _scrollLocked = false; // ← voir commentaire ci-dessus, couplé à updateParallax()
         let _scrollLockDepth = 0; // Supporte les modales imbriquées (galerie + lightbox/admin).
+        let _scrollFixedForLock = false; // Mémoriser le mode au verrouillage, même si l'écran pivote.
 
         function _preventScroll(e) {
             if (e.target.closest('.dropdown-modal, .lightbox, .contact-modal')) return;
@@ -311,7 +314,8 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
             window.addEventListener('touchmove', _preventScroll, { passive: false });
             // Sur mobile (≤480px) : _preventScroll suffit, pas de modification DOM
             // (position:fixed sur body et overflow:hidden sur html causent un zoom du fond)
-            if (window.innerWidth > 480) {
+            _scrollFixedForLock = window.innerWidth > 480;
+            if (_scrollFixedForLock) {
                 document.body.style.position = 'fixed';
                 document.body.style.top = `-${_scrollY}px`;
                 document.body.style.width = '100%';
@@ -329,7 +333,8 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
             window._scrollLocked = false;
             window.removeEventListener('wheel', _preventScroll);
             window.removeEventListener('touchmove', _preventScroll);
-            if (window.innerWidth > 480) {
+            if (_scrollFixedForLock) {
+                _scrollFixedForLock = false;
                 document.body.style.position = '';
                 document.body.style.top = '';
                 document.body.style.width = '';
@@ -908,9 +913,10 @@ document.getElementById('currentYear').textContent = new Date().getFullYear();
                     posterCloseTimer = setTimeout(() => posterModal.classList.remove('closing'), 250);
                 };
 
-                actContainer.addEventListener('click', (event) => {
+                document.addEventListener('click', (event) => {
                         const link = event.target.closest('[data-event-poster]');
-                        if (!link || !posterModal || !posterImg) return;
+                        if (!link || !posterModal || !posterImg || event.defaultPrevented ||
+                            event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
                         event.preventDefault();
                         if (posterModal.classList.contains('active')) return;
                         clearTimeout(posterCloseTimer);
